@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from temporalio.client import Client
 from temporalio.exceptions import WorkflowAlreadyStartedError
 
+from critic import review as review_evidence
 from operations import decide, digest, reviewer
 from sandbox import connect, initialize
 from workflow import Investigation
@@ -102,6 +103,11 @@ def detail(key: int):
             raise HTTPException(404)
         if row["decision"]:
             row["decision"].pop("reviewer")
+        report = row["report"]
+        if report and "hypotheses" not in report:
+            analysis = review_evidence(report.copy())
+            for field in ("hypotheses", "confidence", "critic"):
+                report[field] = analysis[field]
         row["action"] = digest(row["proposal"])
         row["series"] = db.execute(
             """SELECT floor((observed-%s)/5)::int AS bucket, sum(total) AS total,sum(errors) AS errors FROM sample WHERE incident=%s GROUP BY bucket ORDER BY bucket""",

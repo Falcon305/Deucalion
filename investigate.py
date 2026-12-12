@@ -3,6 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from critic import review
 from inference import Inference
 
 
@@ -79,7 +80,7 @@ def diagnose(evidence, strategy="rules", timeout=85, session=None):
                     else [],
                 )
                 break
-    return {
+    report = {
         **finding.model_dump(),
         "evidence": evidence,
         "strategy": strategy,
@@ -91,6 +92,7 @@ def diagnose(evidence, strategy="rules", timeout=85, session=None):
         "latency_ms": round((time.monotonic() - start) * 1000, 4),
         "reads": len(evidence),
     }
+    return report if strategy == "latest" else review(report)
 
 
 def snapshot(row, samples):
