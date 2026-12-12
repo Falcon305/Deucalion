@@ -1,8 +1,8 @@
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 from sandbox import connect
 
-server = FastMCP("Deucalion")
+server = MCPServer("Deucalion")
 
 
 @server.tool()
