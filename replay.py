@@ -43,6 +43,10 @@ def summarize(rows):
     for strategy in rows[0]["runs"]:
         runs = [row["runs"][strategy] for row in rows]
         latencies = sorted(run["latency_ms"] for run in runs)
+        totals = {}
+        for field in ("input_tokens", "output_tokens", "cost"):
+            values = [run[field] for run in runs]
+            totals[field] = sum(values) if None not in values else None
         scores[strategy] = {
             "cases": len(rows),
             "correct": sum(run["correct"] for run in runs),
@@ -53,9 +57,9 @@ def summarize(rows):
             "abstentions": sum(run["cause"] == "inconclusive" for run in runs),
             "p50_ms": latencies[len(rows) // 2],
             "p95_ms": latencies[int(0.95 * len(rows))],
-            "cost_usd": sum(run["cost"] for run in runs)
-            if all(run["cost"] is not None for run in runs)
-            else None,
+            "input_tokens": totals["input_tokens"],
+            "output_tokens": totals["output_tokens"],
+            "cost_usd": totals["cost"],
         }
     return scores
 

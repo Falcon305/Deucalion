@@ -70,3 +70,27 @@ def test_routing_and_cost(monkeypatch):
     assert [c["model"] for c in usage["calls"]] == ["small", "large"]
     assert usage["cost"] == pytest.approx(0.00033)
     assert usage["input_tokens"] == 200
+
+
+def test_missing_rates_and_token_counts_stay_unknown():
+    from replay import summarize
+
+    run = {
+        "correct": False,
+        "cause": "inconclusive",
+        "latency_ms": 12,
+        "cited": 0,
+        "supported": 0,
+        "input_tokens": 12,
+        "output_tokens": 5,
+        "cost": 0,
+    }
+    scores = summarize(
+        [
+            {"runs": {"agent": run}},
+            {"runs": {"agent": {**run, "input_tokens": None, "cost": None}}},
+        ]
+    )["agent"]
+    assert scores["input_tokens"] is None
+    assert scores["output_tokens"] == 10
+    assert scores["cost_usd"] is None
