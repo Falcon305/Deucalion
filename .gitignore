@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.env*
+!.env.example
+node_modules/
+.next/
+test-results/
+playwright-report/
+.playwright-cli/
+.codebase-memory/
+*.tsbuildinfo
+.agents/skills/
