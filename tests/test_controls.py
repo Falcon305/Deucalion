@@ -70,3 +70,20 @@ def test_recovery():
         == "Recovery unverified"
     )
     assert diagnose([])["cause"] == "inconclusive"
+
+
+def test_rejection(incident):
+    key, action = incident
+    assert decide(key, action, False, digest(reviewer()))
+    assert execute(key) == "Rejected"
+    assert not decide(key, action, True, digest(reviewer()))
+
+
+def test_replay():
+    from replay import compare
+
+    rows = compare()
+    assert len(rows) == 15
+    assert all(r["runs"]["rules"]["correct"] for r in rows)
+    assert sum(r["runs"]["rules"]["cause"] == "inconclusive" for r in rows) == 3
+    assert all(s["at"] <= 5 for r in rows for s in r["sources"])

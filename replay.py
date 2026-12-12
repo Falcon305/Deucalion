@@ -22,11 +22,35 @@ def compare(include_model=False, split="dev"):
                 prediction["cause"],
             ] == case["label"]
             citations = prediction["support"] + prediction["contradiction"]
-            prediction["supported"] = sum(i in case["valid"] for i in citations)
+            prediction["supported"] = sum(
+                i in case["valid"] and prediction["correct"] for i in citations
+            )
             prediction["cited"] = len(citations)
             runs[strategy] = prediction
         rows.append(dict(id=case["id"], label=case["label"], runs=runs, sources=items))
     return rows
+
+
+def summarize(rows):
+    scores = {}
+    for strategy in rows[0]["runs"]:
+        runs = [row["runs"][strategy] for row in rows]
+        latencies = sorted(run["latency_ms"] for run in runs)
+        scores[strategy] = {
+            "cases": len(rows),
+            "correct": sum(run["correct"] for run in runs),
+            "supported_source_ids_on_correct_answers": sum(
+                run["supported"] for run in runs
+            ),
+            "cited": sum(run["cited"] for run in runs),
+            "abstentions": sum(run["cause"] == "inconclusive" for run in runs),
+            "p50_ms": latencies[len(rows) // 2],
+            "p95_ms": latencies[int(0.95 * len(rows))],
+            "cost_usd": sum(run["cost"] for run in runs)
+            if all(run["cost"] is not None for run in runs)
+            else None,
+        }
+    return scores
 
 
 if __name__ == "__main__":
@@ -36,4 +60,5 @@ if __name__ == "__main__":
     parser.add_argument("--model", action="store_true")
     parser.add_argument("--split", choices=["dev", "release"], default="dev")
     args = parser.parse_args()
-    print(json.dumps(compare(args.model, args.split), indent=2))
+    rows = compare(args.model, args.split)
+    print(json.dumps({"summary": summarize(rows), "runs": rows}, indent=2))
