@@ -7,6 +7,19 @@ test("inspect, approve, and replay a checkout incident", async ({ page }) => {
   await expect(page.getByText("Awaiting approval")).toBeVisible({
     timeout: 30000,
   });
+  await expect(page.getByText("High confidence")).toBeVisible();
+  await page.getByRole("button", { name: /Deployment regression/ }).click();
+  await expect(page.getByText("Contradicts", { exact: true })).toBeVisible();
+  await page
+    .getByRole("button", { name: /Checkout deployment Contradicts/ })
+    .click();
+  await expect(page.getByRole("dialog")).toContainText(
+    "both checkout versions",
+  );
+  await page.getByLabel("Close").click();
+  await page.getByRole("button", { name: /Upstream timeout/ }).click();
+  await page.getByLabel("Toggle color theme").click();
+  await expect(page.locator("html")).toHaveClass("dark");
   await page
     .getByRole("button", { name: /Payment authorization Supporting/ })
     .click();

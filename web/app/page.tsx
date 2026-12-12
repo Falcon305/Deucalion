@@ -15,7 +15,10 @@ import {
   ChartNoAxesCombined,
   ScanSearch,
   Check,
-  AudioLines,
+  Waves,
+  Network,
+  Moon,
+  Sun,
 } from "lucide-react";
 type Source = { id: string; title: string; detail: string; at: number };
 type Summary = { id: number; state: string; opened: number };
@@ -32,6 +35,19 @@ type Run = {
   support: string[];
   contradiction: string[];
   correct: boolean;
+  hypotheses?: Hypothesis[];
+  critic?: string;
+  confidence?: string;
+  provider?: string;
+  input_tokens?: number;
+  output_tokens?: number;
+  calls?: {
+    phase: string;
+    model: string;
+    input_tokens: number;
+    output_tokens: number;
+    latency_ms: number;
+  }[];
 };
 type Incident = Summary & {
   series: Bucket[];
@@ -69,6 +85,163 @@ async function api(path: string, body?: object, token = "") {
     throw Error((await response.json()).detail || "Request failed");
   return response.json();
 }
+type Hypothesis = {
+  title: string;
+  service: string;
+  support: string[];
+  against: string[];
+  strength: string;
+};
+function EvidenceGraph({
+  report,
+  open,
+}: {
+  report: Run;
+  open: (s: Source) => void;
+}) {
+  const [selected, focus] = useState(0);
+  const hypotheses = report.hypotheses || [];
+  const active = hypotheses[selected] || hypotheses[0];
+  const sources = report.evidence;
+  if (!active)
+    return (
+      <section>
+        <h3>Evidence graph</h3>
+        <p>There are no hypotheses to compare yet.</p>
+      </section>
+    );
+  return (
+    <section className="evidenceMap">
+      <div className="row">
+        <h3>
+          <Network />
+          Evidence graph
+        </h3>
+        <small>
+          {sources.length} sources · {hypotheses.length} hypotheses
+        </small>
+      </div>
+      <div className="map">
+        <div className="nodes">
+          {sources.map((s) => {
+            const relation = active.support.includes(s.id)
+              ? "Supports"
+              : active.against.includes(s.id)
+                ? "Contradicts"
+                : "Context";
+            return (
+              <button
+                className={"node " + relation}
+                key={s.id}
+                onClick={() => open(s)}
+              >
+                {s.id === "trace" ? (
+                  <Activity />
+                ) : s.id === "metric" ? (
+                  <ChartNoAxesCombined />
+                ) : (
+                  <GitBranch />
+                )}
+                <span>
+                  {s.title}
+                  <small>{relation}</small>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <svg
+          className="links"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          {hypotheses.map((h, i) =>
+            sources.map((s, j) => {
+              const against = h.against.includes(s.id);
+              if (!against && !h.support.includes(s.id)) return null;
+              const a = (100 * (j + 0.5)) / sources.length,
+                b = (100 * (i + 0.5)) / hypotheses.length;
+              return (
+                <path
+                  key={i + "-" + j}
+                  d={"M 0 " + a + " C 46 " + a + " 54 " + b + " 100 " + b}
+                  stroke={against ? "#ff9679" : "#57dbbd"}
+                  strokeDasharray={against ? "5 4" : undefined}
+                  opacity={active === h ? 1 : 0.35}
+                  vectorEffect="non-scaling-stroke"
+                  strokeWidth={2}
+                  fill="none"
+                />
+              );
+            }),
+          )}
+        </svg>
+        <div className="nodes">
+          {hypotheses.map((h, i) => (
+            <button
+              key={h.title}
+              className="node hypothesis"
+              aria-pressed={h === active}
+              onClick={() => focus(i)}
+            >
+              <span>
+                {h.title}
+                <small>
+                  {h.service} · {h.strength}
+                </small>
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="insight" aria-live="polite">
+        <b>{active.title}</b> · {active.support.length} supporting ·{" "}
+        {active.against.length} contradicting
+        <p>
+          {active.against.length
+            ? "The selected hypothesis conflicts with captured evidence. Open the highlighted source to inspect it."
+            : active.support.length
+              ? "Open a supporting source to inspect the captured observation."
+              : "No direct evidence supports this hypothesis."}
+        </p>
+      </div>
+    </section>
+  );
+}
+
+function Usage({ report }: { report: Run }) {
+  const cost =
+    report.cost === null
+      ? "Cost unavailable"
+      : "$" + Number(report.cost.toFixed(6));
+  return (
+    <div className="usage">
+      <small>
+        {report.reads} reads · {report.latency_ms} ms · {cost}
+      </small>
+      {!!report.calls?.length && (
+        <details>
+          <summary>
+            {report.provider} · {report.input_tokens ?? "—"} tokens in /{" "}
+            {report.output_tokens ?? "—"} out
+          </summary>
+          {report.calls.map((call, i) => (
+            <p key={i}>
+              {call.phase} · {call.model}
+              <br />
+              <small>
+                {call.input_tokens ?? "—"} in / {call.output_tokens ?? "—"} out
+                · {call.latency_ms} ms
+              </small>
+            </p>
+          ))}
+        </details>
+      )}
+    </div>
+  );
+}
+
 function Chart({ series }: { series: Bucket[] }) {
   const data = series.slice(-48),
     last = data.at(-1);
@@ -179,6 +352,13 @@ function Replay() {
   );
 }
 export default function Page() {
+  const [dark, toggle] = useState(false);
+  useEffect(() => {
+    toggle(localStorage.getItem("theme") === "dark");
+  }, []);
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", dark);
+  }, [dark]);
   const [list, setList] = useState<Summary[]>([]),
     [key, select] = useState(0),
     [data, set] = useState<Incident>(),
@@ -242,7 +422,7 @@ export default function Page() {
       <header>
         <nav>
           <strong>
-            <AudioLines />
+            <Waves />
             Deucalion
           </strong>
           {["Incidents", "Replay lab"].map((t, i) => (
@@ -258,6 +438,16 @@ export default function Page() {
           <span className="env">
             <i /> Local sandbox
           </span>
+          <button
+            className="theme"
+            aria-label="Toggle color theme"
+            onClick={() => {
+              localStorage.setItem("theme", dark ? "light" : "dark");
+              toggle(!dark);
+            }}
+          >
+            {dark ? <Sun /> : <Moon />}
+          </button>
         </nav>
       </header>
       <main>
@@ -332,6 +522,7 @@ export default function Page() {
             </div>
             <div className="columns">
               <div>
+                {r && <EvidenceGraph key={data.id} report={r} open={open} />}
                 <Chart series={data.series} />
                 <section>
                   <h3>
@@ -396,6 +587,16 @@ export default function Page() {
                       : r?.cause || "Collecting evidence…"}
                   </h2>
                   <p>{r?.summary}</p>
+                  {r?.critic && (
+                    <div className="reason">
+                      <b>
+                        {r.confidence === "Insufficient"
+                          ? "Insufficient evidence"
+                          : r.confidence + " confidence"}
+                      </b>
+                      <p>{r.critic}</p>
+                    </div>
+                  )}
                   {r?.evidence.map((s) => (
                     <button
                       className="source"
@@ -422,12 +623,7 @@ export default function Page() {
                       <ChevronRight />
                     </button>
                   ))}
-                  {r && (
-                    <small>
-                      {r.reads} reads · {r.latency_ms} ms ·{" "}
-                      {r.cost === null ? "Cost unavailable" : "$" + r.cost}
-                    </small>
-                  )}
+                  {r && <Usage report={r} />}
                 </section>
                 {data.proposal && (
                   <section>
