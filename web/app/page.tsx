@@ -186,6 +186,7 @@ export default function Page() {
     [source, open] = useState<Source>(),
     [token, identify] = useState(""),
     [error, fail] = useState(""),
+    [ready, setReady] = useState(false),
     [busy, wait] = useState(false);
   useEffect(() => {
     let active = true;
@@ -194,6 +195,7 @@ export default function Page() {
         const items = await api("incidents");
         if (!active) return;
         setList(items);
+        setReady(true);
         const id = key || items[0]?.id;
         if (id) {
           const row = await api("incidents/" + id);
@@ -277,7 +279,11 @@ export default function Page() {
               </option>
             ))}
           </select>
-          <button className="primary" disabled={busy} onClick={() => submit()}>
+          <button
+            className="primary"
+            disabled={!ready || busy}
+            onClick={() => submit()}
+          >
             <Plus />
             New simulation
           </button>
