@@ -1,0 +1,22 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: local-demo
+    ports: ["127.0.0.1:55432:5432"]
+    volumes: ["data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 2s
+      retries: 15
+  temporal:
+    image: temporalio/temporal:latest
+    command: server start-dev --ip 0.0.0.0 --db-filename /tmp/deucalion.db
+    ports: ["127.0.0.1:17233:7233"]
+  prometheus:
+    image: prom/prometheus:latest
+    volumes: ["./prometheus.yaml:/etc/prometheus/prometheus.yml:ro"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    ports: ["127.0.0.1:19090:9090"]
+volumes:
+  data:
