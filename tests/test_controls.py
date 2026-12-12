@@ -87,3 +87,38 @@ def test_replay():
     assert all(r["runs"]["rules"]["correct"] for r in rows)
     assert sum(r["runs"]["rules"]["cause"] == "inconclusive" for r in rows) == 3
     assert all(s["at"] <= 5 for r in rows for s in r["sources"])
+
+
+def test_model_reads_only_selected_sources(monkeypatch):
+    from unittest.mock import MagicMock
+
+    import investigate
+    import planner
+
+    client = MagicMock()
+    monkeypatch.setenv("DEUCALION_MODEL", "mock")
+    monkeypatch.setattr(planner, "OpenAI", lambda **kwargs: client)
+    monkeypatch.setattr(investigate, "OpenAI", lambda **kwargs: client)
+    client.responses.parse.side_effect = [
+        MagicMock(output_parsed=planner.ReadPlan(source="metric"), usage=None),
+        MagicMock(output_parsed=planner.ReadPlan(source="finish"), usage=None),
+        MagicMock(
+            output_parsed=investigate.Finding(
+                service="payment",
+                cause="dependency",
+                summary="Unseen trace",
+                support=["trace"],
+                contradiction=[],
+            ),
+            usage=None,
+        ),
+    ]
+    report = planner.investigate_sources(
+        [
+            {"id": "metric", "detail": "errors"},
+            {"id": "trace", "detail": "private trace"},
+        ]
+    )
+    assert report["cause"] == "inconclusive"
+    assert report["reads"] == 1
+    assert "private trace" not in str(client.responses.parse.call_args_list)

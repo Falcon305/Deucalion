@@ -8,6 +8,7 @@ from psycopg.types.json import Jsonb
 from temporalio import activity
 
 from investigate import diagnose, snapshot
+from planner import investigate_sources
 from sandbox import connect
 
 
@@ -43,8 +44,10 @@ def investigate(key: int) -> str:
         ).fetchall()
     evidence = snapshot(row, samples)
     try:
-        report = diagnose(
-            evidence, "model" if os.getenv("DEUCALION_MODEL") else "rules"
+        report = (
+            investigate_sources(evidence)
+            if os.getenv("DEUCALION_MODEL")
+            else diagnose(evidence)
         )
     except Exception as exc:
         report = diagnose([])

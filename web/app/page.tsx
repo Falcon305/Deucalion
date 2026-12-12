@@ -319,7 +319,7 @@ export default function Page() {
                 checkout
               </span>
               <span>
-                {r?.strategy === "model"
+                {r?.strategy === "model" || r?.strategy === "agent"
                   ? "Model analysis"
                   : "Scripted investigation"}
               </span>

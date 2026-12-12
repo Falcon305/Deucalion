@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from investigate import diagnose
+from planner import investigate_sources
 
 
 def compare(include_model=False, split="dev"):
@@ -14,8 +15,14 @@ def compare(include_model=False, split="dev"):
             continue
         items = [item for item in case["sources"] if item["at"] <= case["cutoff"]]
         runs = {}
-        for strategy in ["latest", "rules"] + (["model"] if include_model else []):
-            prediction = diagnose(items, strategy)
+        for strategy in ["latest", "rules"] + (
+            ["model", "agent"] if include_model else []
+        ):
+            prediction = (
+                investigate_sources(items)
+                if strategy == "agent"
+                else diagnose(items, strategy)
+            )
             prediction.pop("evidence")
             prediction["correct"] = [
                 prediction["service"],
