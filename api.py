@@ -1,0 +1,131 @@
+import os
+import uuid
+import time
+import secrets
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, HTTPException, Header
+from pydantic import BaseModel
+from temporalio.client import Client
+from temporalio.exceptions import WorkflowAlreadyStartedError
+from operations import digest, decide, reviewer
+from sandbox import connect, initialize
+from workflow import Investigation
+
+
+@asynccontextmanager
+async def lifespan(app):
+    initialize()
+    app.state.client = await Client.connect("localhost:17233")
+    yield
+
+
+app = FastAPI(lifespan=lifespan)
+
+
+class Alert(BaseModel):
+    fingerprint: str
+    startsAt: str
+    status: str = "firing"
+
+
+class Delivery(BaseModel):
+    alerts: list[Alert]
+
+
+async def intake(delivery):
+    keys = []
+    for alert in delivery.alerts:
+        if alert.status != "firing":
+            continue
+        fingerprint = digest([alert.fingerprint, alert.startsAt])
+        with connect() as db:
+            row = db.execute(
+                """INSERT INTO incident(fingerprint,opened) VALUES (%s,%s)
+            ON CONFLICT(fingerprint) DO UPDATE SET fingerprint=excluded.fingerprint RETURNING id,started""",
+                (fingerprint, time.time()),
+            ).fetchone()
+        key = row["id"]
+        if not row["started"]:
+            try:
+                await app.state.client.start_workflow(
+                    Investigation.run,
+                    key,
+                    id=f"incident-{key}-{fingerprint}",
+                    task_queue="deucalion",
+                )
+            except WorkflowAlreadyStartedError:
+                pass
+            with connect() as db:
+                db.execute("UPDATE incident SET started=true WHERE id=%s", (key,))
+        keys.append(key)
+    return keys
+
+
+@app.post("/api/alerts")
+async def alerts(body: Delivery, authorization: str = Header("")):
+    if not secrets.compare_digest(
+        authorization, "Bearer " + os.getenv("ALERT_TOKEN", "local-alert")
+    ):
+        raise HTTPException(401)
+    return await intake(body)
+
+
+@app.post("/api/demo")
+async def demo():
+    return (
+        await intake(
+            Delivery(
+                alerts=[Alert(fingerprint=str(uuid.uuid4()), startsAt=str(time.time()))]
+            )
+        )
+    )[0]
+
+
+@app.get("/api/incidents")
+def incidents():
+    with connect() as db:
+        return db.execute(
+            "SELECT id,state,opened FROM incident WHERE started ORDER BY id DESC LIMIT 50"
+        ).fetchall()
+
+
+@app.get("/api/incidents/{key}")
+def detail(key: int):
+    with connect() as db:
+        row = db.execute(
+            "SELECT id,opened,state,report,proposal,applied,windows,decision FROM incident WHERE id=%s",
+            (key,),
+        ).fetchone()
+        if not row:
+            raise HTTPException(404)
+        if row["decision"]:
+            row["decision"].pop("reviewer")
+        row["action"] = digest(row["proposal"])
+        row["series"] = db.execute(
+            """SELECT floor((observed-%s)/5)::int AS bucket, sum(total) AS total,sum(errors) AS errors FROM sample WHERE incident=%s GROUP BY bucket ORDER BY bucket""",
+            (row["opened"], key),
+        ).fetchall()
+        return row
+
+
+class Decision(BaseModel):
+    action: str
+    approve: bool
+
+
+@app.post("/api/incidents/{key}/decision")
+def review(key: int, body: Decision, authorization: str = Header("")):
+    if not reviewer() or not secrets.compare_digest(
+        authorization, "Bearer " + reviewer()
+    ):
+        raise HTTPException(403, detail="Reviewer token required")
+    if not decide(key, body.action, body.approve, digest(reviewer())):
+        raise HTTPException(409, detail="Proposal changed or expired")
+    return {"accepted": True}
+
+
+@app.get("/api/replay")
+def replay():
+    from replay import compare
+
+    return compare()

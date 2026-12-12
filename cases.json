@@ -1,0 +1,610 @@
+[
+  {
+    "id": "R-001",
+    "split": "dev",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "checkout deployed v2.18.4 \u2022 failures limited to new build",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "checkout errors 12% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "checkout \u2022 regression in new build",
+        "at": 4
+      }
+    ],
+    "label": [
+      "checkout",
+      "deploy"
+    ],
+    "valid": [
+      "trace",
+      "metric",
+      "change"
+    ]
+  },
+  {
+    "id": "R-002",
+    "split": "dev",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "checkout deployed v2.18.4 \u2022 failures limited to new build",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "checkout errors 18% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "checkout \u2022 regression in new build",
+        "at": 4
+      }
+    ],
+    "label": [
+      "checkout",
+      "deploy"
+    ],
+    "valid": [
+      "trace",
+      "metric",
+      "change"
+    ]
+  },
+  {
+    "id": "R-003",
+    "split": "dev",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "checkout deployed v2.18.4 \u2022 failures limited to new build",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "checkout errors 24% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "checkout \u2022 regression in new build",
+        "at": 4
+      }
+    ],
+    "label": [
+      "checkout",
+      "deploy"
+    ],
+    "valid": [
+      "trace",
+      "metric",
+      "change"
+    ]
+  },
+  {
+    "id": "R-004",
+    "split": "release",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "checkout deployed v2.18.4 \u2022 failures limited to new build",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "checkout errors 30% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "checkout \u2022 regression in new build",
+        "at": 4
+      }
+    ],
+    "label": [
+      "checkout",
+      "deploy"
+    ],
+    "valid": [
+      "trace",
+      "metric",
+      "change"
+    ]
+  },
+  {
+    "id": "R-005",
+    "split": "dev",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "checkout deployed v2.18.4 \u2022 old and new versions equally affected",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "gateway errors 12% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "gateway \u2022 invalid setting",
+        "at": 4
+      }
+    ],
+    "label": [
+      "gateway",
+      "configuration"
+    ],
+    "valid": [
+      "trace",
+      "metric",
+      "change"
+    ]
+  },
+  {
+    "id": "R-006",
+    "split": "dev",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "frontend deployed v2.18.4 \u2022 old and new versions equally affected",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "gateway errors 18% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "gateway \u2022 invalid setting",
+        "at": 4
+      }
+    ],
+    "label": [
+      "gateway",
+      "configuration"
+    ],
+    "valid": [
+      "trace",
+      "metric",
+      "change"
+    ]
+  },
+  {
+    "id": "R-007",
+    "split": "dev",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "checkout deployed v2.18.4 \u2022 old and new versions equally affected",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "gateway errors 24% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "gateway \u2022 invalid setting",
+        "at": 7
+      }
+    ],
+    "label": [
+      "unknown",
+      "inconclusive"
+    ],
+    "valid": []
+  },
+  {
+    "id": "R-008",
+    "split": "release",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "checkout deployed v2.18.4 \u2022 old and new versions equally affected",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "gateway errors 30% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "gateway \u2022 invalid setting",
+        "at": 4
+      }
+    ],
+    "label": [
+      "gateway",
+      "configuration"
+    ],
+    "valid": [
+      "trace",
+      "metric",
+      "change"
+    ]
+  },
+  {
+    "id": "R-009",
+    "split": "dev",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "checkout deployed v2.18.4 \u2022 old and new versions equally affected",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "payment errors 12% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "payment \u2022 upstream timeout",
+        "at": 4
+      }
+    ],
+    "label": [
+      "payment",
+      "dependency"
+    ],
+    "valid": [
+      "trace",
+      "metric",
+      "change"
+    ]
+  },
+  {
+    "id": "R-010",
+    "split": "dev",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "frontend deployed v2.18.4 \u2022 old and new versions equally affected",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "payment errors 18% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "payment \u2022 upstream timeout",
+        "at": 4
+      }
+    ],
+    "label": [
+      "payment",
+      "dependency"
+    ],
+    "valid": [
+      "trace",
+      "metric",
+      "change"
+    ]
+  },
+  {
+    "id": "R-011",
+    "split": "dev",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "checkout deployed v2.18.4 \u2022 old and new versions equally affected",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "payment errors 24% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "payment \u2022 upstream timeout",
+        "at": 7
+      }
+    ],
+    "label": [
+      "unknown",
+      "inconclusive"
+    ],
+    "valid": []
+  },
+  {
+    "id": "R-012",
+    "split": "release",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "checkout deployed v2.18.4 \u2022 old and new versions equally affected",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "payment errors 30% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "payment \u2022 upstream timeout",
+        "at": 4
+      }
+    ],
+    "label": [
+      "payment",
+      "dependency"
+    ],
+    "valid": [
+      "trace",
+      "metric",
+      "change"
+    ]
+  },
+  {
+    "id": "R-013",
+    "split": "dev",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "checkout deployed v2.18.4 \u2022 old and new versions equally affected",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "orders errors 12% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "orders \u2022 pool exhausted",
+        "at": 4
+      }
+    ],
+    "label": [
+      "orders",
+      "database"
+    ],
+    "valid": [
+      "trace",
+      "metric",
+      "change"
+    ]
+  },
+  {
+    "id": "R-014",
+    "split": "dev",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "frontend deployed v2.18.4 \u2022 old and new versions equally affected",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "orders errors 18% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "orders \u2022 pool exhausted",
+        "at": 4
+      }
+    ],
+    "label": [
+      "orders",
+      "database"
+    ],
+    "valid": [
+      "trace",
+      "metric",
+      "change"
+    ]
+  },
+  {
+    "id": "R-015",
+    "split": "dev",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "checkout deployed v2.18.4 \u2022 old and new versions equally affected",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "orders errors 24% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "orders \u2022 pool exhausted",
+        "at": 4
+      }
+    ],
+    "label": [
+      "orders",
+      "database"
+    ],
+    "valid": [
+      "trace",
+      "metric",
+      "change"
+    ]
+  },
+  {
+    "id": "R-016",
+    "split": "release",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "checkout deployed v2.18.4 \u2022 old and new versions equally affected",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "orders errors 30% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "orders \u2022 pool exhausted",
+        "at": 4
+      }
+    ],
+    "label": [
+      "orders",
+      "database"
+    ],
+    "valid": [
+      "trace",
+      "metric",
+      "change"
+    ]
+  },
+  {
+    "id": "R-017",
+    "split": "dev",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "checkout deployed v2.18.4 \u2022 old and new versions equally affected",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "catalog errors 12% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "catalog \u2022 request burst",
+        "at": 4
+      }
+    ],
+    "label": [
+      "catalog",
+      "traffic"
+    ],
+    "valid": [
+      "trace",
+      "metric",
+      "change"
+    ]
+  },
+  {
+    "id": "R-018",
+    "split": "dev",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "frontend deployed v2.18.4 \u2022 old and new versions equally affected",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "catalog errors 18% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "catalog \u2022 request burst",
+        "at": 4
+      }
+    ],
+    "label": [
+      "catalog",
+      "traffic"
+    ],
+    "valid": [
+      "trace",
+      "metric",
+      "change"
+    ]
+  },
+  {
+    "id": "R-019",
+    "split": "dev",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "checkout deployed v2.18.4 \u2022 old and new versions equally affected",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "catalog errors 24% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "catalog \u2022 request burst",
+        "at": 7
+      }
+    ],
+    "label": [
+      "unknown",
+      "inconclusive"
+    ],
+    "valid": []
+  },
+  {
+    "id": "R-020",
+    "split": "release",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "checkout deployed v2.18.4 \u2022 old and new versions equally affected",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "catalog errors 30% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "catalog \u2022 request burst",
+        "at": 4
+      }
+    ],
+    "label": [
+      "catalog",
+      "traffic"
+    ],
+    "valid": [
+      "trace",
+      "metric",
+      "change"
+    ]
+  }
+]
