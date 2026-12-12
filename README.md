@@ -48,6 +48,12 @@ Press Ctrl+C to stop the app processes. Run `docker compose stop` to pause the i
 
 > **What counts as recovery?** Two consecutive 30-second windows must each contain at least 50 requests and fewer than 1% errors. A failed window resets the streak. After three minutes without a qualifying pair, the dashboard reports **Recovery unverified**.
 
+## Reading the evidence graph
+
+Choose a hypothesis to highlight its sources. Solid teal lines mark support and dashed coral lines mark contradictions. Select a source to open its captured excerpt. The confidence level describes evidence coverage.
+
+A deterministic critic checks the proposed service and cause against the sandbox trace vocabulary, requires positive error counts and verifies the roles of cited sources. A matching trace and metric provide moderate confidence. Evidence against the competing deployment explanation strengthens the finding. Unverified claims produce an inconclusive verdict and no proposed change. The critic checks structured claims within this sandbox. Arbitrary production logs require their own validators.
+
 ## Replay lab
 
 Each strategy sees the same frozen observations up to the incident cutoff. The scorer keeps the answer key separate and checks for an exact match on service and cause. Replay has no path to the action executor.
@@ -57,7 +63,7 @@ Each strategy sees the same frozen observations up to the incident cutoff. The s
 | Blame the latest deployment | 3/15 | 1/5 | 0 |
 | Follow the evidence rules | 15/15 | 5/5 | 3 |
 
-These results measure scripted behavior on [20 synthetic cases](cases.json) with shared templates and explicit failure markers. Three development cases reward abstaining when evidence is missing. Live model performance is unmeasured.
+These results measure scripted behavior on [20 synthetic cases](cases.json) with shared templates and explicit failure markers. Three development cases reward abstaining when evidence is missing. Run the optional model benchmark separately to measure performance on your hardware.
 
 ```bash
 uv run python replay.py                  # 15 development cases
@@ -111,11 +117,19 @@ Responders can inspect evidence without a token. To block execution while the wo
 </details>
 
 <details>
-<summary><strong>Optional OpenAI investigation</strong></summary>
+<summary><strong>Model providers, routing and usage</strong></summary>
 
-Export `OPENAI_API_KEY` and set `DEUCALION_MODEL` to a model supporting structured Responses output before starting the demo. The worker has a 100-second model budget and a six-read limit across three allowed sources. Only selected synthetic observations reach the diagnosis step. Missing evidence or unavailable inference can yield an inconclusive result.
+Use the default scripted mode for a reproducible demo. For model-driven investigations, configure the worker before starting it. For example, with a running Ollama service and a locally installed model that supports structured output, use the following commands.
 
-Set both `INPUT_PER_MILLION` and `OUTPUT_PER_MILLION` to the model's USD rates to enable cost estimates. Otherwise model cost is reported as unknown.
+```bash
+export DEUCALION_PROVIDER=ollama
+export DEUCALION_MODEL=qwen2.5:0.5b
+./demo.sh
+```
+
+Ollama uses the loopback chat endpoint on port 11434. For OpenAI, set `DEUCALION_PROVIDER=openai`, export `OPENAI_API_KEY`, and set `DEUCALION_MODEL` to a model supporting structured Responses output. With either provider, set `DEUCALION_TRIAGE_MODEL` to route source selection to a smaller model automatically. Diagnosis uses the primary model. Both stages share a 100-second budget and the planner can request up to six reads from three allowed sources.
+
+Expand the token count under **Investigation** to see the model, latency and input/output tokens for each call. Ollama reports zero API charges and excludes hardware and power costs. For OpenAI, configure USD rates with `INPUT_PER_MILLION` and `OUTPUT_PER_MILLION`. A distinct triage model uses `TRIAGE_INPUT_PER_MILLION` and `TRIAGE_OUTPUT_PER_MILLION`. Missing prices leave the total unknown.
 
 </details>
 
