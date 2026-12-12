@@ -90,6 +90,7 @@ def test_replay():
 
 
 def test_model_reads_only_selected_sources(monkeypatch):
+    from types import SimpleNamespace
     from unittest.mock import MagicMock
 
     import inference
@@ -101,15 +102,14 @@ def test_model_reads_only_selected_sources(monkeypatch):
     monkeypatch.setenv("DEUCALION_PROVIDER", "openai")
     monkeypatch.setattr(inference, "OpenAI", lambda **kwargs: client)
     client.responses.parse.side_effect = [
-        MagicMock(output_parsed=planner.ReadPlan(source="metric"), usage=None),
-        MagicMock(output_parsed=planner.ReadPlan(source="finish"), usage=None),
+        MagicMock(output_parsed=SimpleNamespace(source="metric"), usage=None),
+        MagicMock(output_parsed=SimpleNamespace(source="finish"), usage=None),
         MagicMock(
-            output_parsed=investigate.Finding(
+            output_parsed=investigate.Claim(
                 service="payment",
                 cause="dependency",
-                summary="Unseen trace",
-                support=["trace"],
-                contradiction=[],
+                citations="trace",
+                deployment_contradicted=False,
             ),
             usage=None,
         ),

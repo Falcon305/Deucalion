@@ -4,8 +4,7 @@ import pytest
 
 from critic import review
 from inference import Inference
-from investigate import diagnose, snapshot
-from planner import ReadPlan
+from investigate import Claim, diagnose, snapshot
 
 
 def example():
@@ -66,7 +65,7 @@ def test_routing_and_cost(monkeypatch):
     )
     session = Inference()
     for stage in ("triage", "diagnosis"):
-        session.ask(stage, "Test", {}, ReadPlan)
+        session.ask(stage, "Test", {}, Claim)
     usage = session.usage()
     assert [c["model"] for c in usage["calls"]] == ["small", "large"]
     assert usage["cost"] == pytest.approx(0.00033)
