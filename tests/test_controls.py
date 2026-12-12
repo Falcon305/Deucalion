@@ -92,13 +92,14 @@ def test_replay():
 def test_model_reads_only_selected_sources(monkeypatch):
     from unittest.mock import MagicMock
 
+    import inference
     import investigate
     import planner
 
     client = MagicMock()
     monkeypatch.setenv("DEUCALION_MODEL", "mock")
-    monkeypatch.setattr(planner, "OpenAI", lambda **kwargs: client)
-    monkeypatch.setattr(investigate, "OpenAI", lambda **kwargs: client)
+    monkeypatch.setenv("DEUCALION_PROVIDER", "openai")
+    monkeypatch.setattr(inference, "OpenAI", lambda **kwargs: client)
     client.responses.parse.side_effect = [
         MagicMock(output_parsed=planner.ReadPlan(source="metric"), usage=None),
         MagicMock(output_parsed=planner.ReadPlan(source="finish"), usage=None),
