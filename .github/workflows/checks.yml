@@ -1,0 +1,28 @@
+name: Check Deucalion
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  sandbox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: docker compose up -d --wait db
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run python -m pytest -q
+      - run: |
+          ./demo.sh > /tmp/demo.log 2>&1 &
+          curl --retry 90 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:3000/ -o /dev/null
+          cd web
+          npx tsc --noEmit
+          npm test
+      - if: failure()
+        run: tail -100 /tmp/demo.log || true
