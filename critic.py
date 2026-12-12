@@ -84,15 +84,22 @@ def review(report):
         and "failures limited to new build" in change
     ):
         valid_support.add("change")
-    valid = (
-        errors
-        and cause != "unknown"
-        and cause == report["cause"]
-        and service == report["service"]
-        and {"trace", "metric"} <= support <= valid_support
-        and against <= ({"change"} if both else set())
-        and not (cause == "deploy" and both)
-    )
+    objections = []
+    if not errors:
+        objections.append("The metric does not establish failed requests.")
+    if cause == "unknown":
+        objections.append("No recognized trace event identifies the failure.")
+    elif cause != report["cause"] or service != report["service"]:
+        objections.append("The proposed service and cause do not match the trace.")
+    if not {"trace", "metric"} <= support <= valid_support:
+        objections.append("Both the metric and the trace must support the diagnosis.")
+    if not against <= ({"change"} if both else set()):
+        objections.append("The cited counterevidence does not rule out the deployment.")
+    if cause == "deploy" and both:
+        objections.append(
+            "Both checkout versions failed, contradicting a new-build regression."
+        )
+    valid = not objections
     if valid:
         message = (
             "The trace identifies the failure and the request counts confirm impact."
@@ -101,7 +108,7 @@ def review(report):
             message += " Both versions failed, weakening the deployment hypothesis."
         report["summary"] = f"{title} in {service}."
     else:
-        message = "A diagnosis needs matching service and failure evidence, a positive error count and consistent citations."
+        message = " ".join(objections)
         report.update(
             service="unknown",
             cause="inconclusive",
