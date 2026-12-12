@@ -1,9 +1,11 @@
-from operations import health, digest, execute, decide, reviewer, investigate
-from sandbox import connect, initialize
-from investigate import diagnose
 import time
 import uuid
+
 import pytest
+
+from investigate import diagnose
+from operations import decide, digest, execute, health, investigate, reviewer
+from sandbox import connect, initialize
 
 
 @pytest.fixture

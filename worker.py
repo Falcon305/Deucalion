@@ -1,9 +1,11 @@
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
+
 from temporalio.client import Client
 from temporalio.worker import Worker
+
+from operations import execute, investigate, verify
 from workflow import Investigation
-from operations import investigate, execute, verify
 
 
 async def main():

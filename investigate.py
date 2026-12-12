@@ -2,8 +2,9 @@ import json
 import os
 import time
 from typing import Literal
-from pydantic import BaseModel
+
 from openai import OpenAI
+from pydantic import BaseModel
 
 
 class Finding(BaseModel):

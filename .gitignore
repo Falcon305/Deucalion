@@ -12,3 +12,5 @@ playwright-report/
 .codebase-memory/
 *.tsbuildinfo
 .agents/skills/
+.stop-writes
+web/next-env.d.ts

@@ -3,10 +3,12 @@ import json
 import os
 import time
 from pathlib import Path
+
 from psycopg.types.json import Jsonb
 from temporalio import activity
-from sandbox import connect
+
 from investigate import diagnose, snapshot
+from sandbox import connect
 
 
 def lock(db, key):

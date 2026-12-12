@@ -2,10 +2,11 @@
 
 import os
 import time
+
+import psycopg
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.trace import StatusCode
 from prometheus_client import Counter, start_http_server
-import psycopg
 from psycopg.rows import dict_row
 
 tracer = TracerProvider().get_tracer("checkout")
