@@ -1,0 +1,70 @@
+from operations import health, digest, execute, decide, reviewer, investigate
+from sandbox import connect, initialize
+from investigate import diagnose
+import time
+import uuid
+import pytest
+
+
+@pytest.fixture
+def incident():
+    initialize()
+    with connect() as db:
+        key = db.execute(
+            "INSERT INTO incident(fingerprint,opened) VALUES (%s,%s) RETURNING id",
+            (str(uuid.uuid4()), time.time()),
+        ).fetchone()["id"]
+        db.execute("INSERT INTO sample VALUES (%s,%s,6,2,'test')", (key, time.time()))
+    investigate(key)
+    with connect() as db:
+        p = db.execute("SELECT proposal FROM incident WHERE id=%s", (key,)).fetchone()[
+            "proposal"
+        ]
+    yield key, digest(p)
+    with connect() as db:
+        for table in ["receipts", "sample"]:
+            db.execute(f"DELETE FROM {table} WHERE incident=%s", (key,))
+        db.execute("DELETE FROM incident WHERE id=%s", (key,))
+
+
+def test_retry(incident):
+    key, action = incident
+    assert not decide(key, "wrong", True, digest(reviewer()))
+    assert decide(key, action, True, digest(reviewer()))
+    assert execute(key) == execute(key) == "Verifying"
+    with connect() as db:
+        assert (
+            db.execute("SELECT version FROM incident WHERE id=%s", (key,)).fetchone()[
+                "version"
+            ]
+            == 2
+        )
+
+
+@pytest.mark.parametrize("reason", ["kill", "actor", "stale", "expired"])
+def test_block(incident, reason, monkeypatch):
+    key, action = incident
+    if reason == "kill":
+        monkeypatch.setenv("ALLOW_SANDBOX_WRITES", "0")
+    assert decide(
+        key, action, True, "responder" if reason == "actor" else digest(reviewer())
+    )
+    if reason == "stale":
+        with connect() as db:
+            db.execute("UPDATE incident SET version=2 WHERE id=%s", (key,))
+    if reason == "expired":
+        monkeypatch.setattr(time, "time", lambda: 1e11)
+    assert execute(key) == "Blocked"
+
+
+def test_recovery():
+    good = dict(total=50, errors=0)
+    bad = dict(total=100, errors=1)
+    assert health([good, bad, good]) == "Verifying"
+    assert health([good, good]) == "Verified"
+    assert (
+        health([bad] * 6)
+        == health([dict(total=49, errors=0)] * 6)
+        == "Recovery unverified"
+    )
+    assert diagnose([])["cause"] == "inconclusive"

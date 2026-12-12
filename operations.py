@@ -1,0 +1,166 @@
+import hashlib
+import json
+import os
+import time
+from pathlib import Path
+from psycopg.types.json import Jsonb
+from temporalio import activity
+from sandbox import connect
+from investigate import diagnose, snapshot
+
+
+def lock(db, key):
+    return db.execute(
+        "SELECT * FROM incident WHERE id=%s FOR UPDATE", (key,)
+    ).fetchone()
+
+
+def digest(payload):
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+
+
+def reviewer():
+    return os.getenv("REVIEWER_TOKEN", "local-reviewer")
+
+
+def allowed():
+    return (
+        os.getenv("ALLOW_SANDBOX_WRITES", "1") == "1"
+        and not Path(".stop-writes").exists()
+    )
+
+
+@activity.defn
+def investigate(key: int) -> str:
+    with connect() as db:
+        row = lock(db, key)
+        if row["report"]:
+            return row["state"]
+        samples = db.execute(
+            "SELECT * FROM sample WHERE incident=%s ORDER BY observed LIMIT 10", (key,)
+        ).fetchall()
+    evidence = snapshot(row, samples)
+    try:
+        report = diagnose(
+            evidence, "model" if os.getenv("DEUCALION_MODEL") else "rules"
+        )
+    except Exception as exc:
+        report = diagnose([])
+        report.update(
+            summary=f"Model unavailable ({type(exc).__name__}). Review source evidence.",
+            evidence=evidence,
+            strategy="model",
+            cost=None,
+        )
+    proposal = None
+    state = "Inconclusive"
+    if (
+        report["cause"] == "dependency"
+        and report["service"] == "payment"
+        and "trace" in report["support"]
+        and "metric" in report["support"]
+    ):
+        proposal = dict(
+            incident=key,
+            version=row["version"],
+            target="payment.timeout",
+            expected=True,
+            value=False,
+            expires=time.time() + 900,
+        )
+        state = "Review"
+    with connect() as db:
+        current = lock(db, key)
+        if current["report"]:
+            return current["state"]
+        db.execute(
+            "UPDATE incident SET state=%s,report=%s,proposal=%s WHERE id=%s",
+            (state, Jsonb(report), Jsonb(proposal), key),
+        )
+    return state
+
+
+def decide(key, action, approve, actor):
+    with connect() as db:
+        row = lock(db, key)
+        if (
+            not row
+            or row["state"] != "Review"
+            or digest(row["proposal"]) != action
+            or time.time() >= row["proposal"]["expires"]
+        ):
+            return False
+        decision = dict(action=action, approve=approve, reviewer=actor, at=time.time())
+        db.execute(
+            "UPDATE incident SET decision=%s,state=%s WHERE id=%s",
+            (Jsonb(decision), "Approved" if approve else "Rejected", key),
+        )
+        return True
+
+
+@activity.defn
+def execute(key: int) -> str:
+    with connect() as db:
+        row = lock(db, key)
+        if row["state"] == "Review" and row["proposal"]["expires"] <= time.time():
+            db.execute("UPDATE incident SET state='Expired' WHERE id=%s", (key,))
+            return "Expired"
+        if row["state"] != "Approved":
+            return row["state"]
+        p, d = row["proposal"], row["decision"]
+        now = time.time()
+        valid = (
+            allowed()
+            and d["approve"]
+            and d["reviewer"] == digest(reviewer())
+            and d["action"] == digest(p)
+            and p["incident"] == key
+            and p["version"] == row["version"]
+            and row["fault"]
+            and now < p["expires"]
+        )
+        if not valid:
+            db.execute("UPDATE incident SET state='Blocked' WHERE id=%s", (key,))
+            return "Blocked"
+        db.execute("INSERT INTO receipts VALUES (%s,%s,%s)", (d["action"], key, now))
+        db.execute(
+            "UPDATE incident SET state='Verifying',fault=false,version=version+1,applied=%s WHERE id=%s",
+            (now, key),
+        )
+        return "Verifying"
+
+
+def health(windows):
+    streak = 0
+    for window in windows:
+        streak = (
+            streak + 1
+            if window["total"] >= 50 and window["errors"] * 100 < window["total"]
+            else 0
+        )
+        if streak == 2:
+            return "Verified"
+    return "Recovery unverified" if len(windows) >= 6 else "Verifying"
+
+
+@activity.defn
+def verify(key: int) -> str:
+    with connect() as db:
+        row = lock(db, key)
+        if row["state"] != "Verifying":
+            return row["state"]
+        windows = []
+        for i in range(min(6, int((time.time() - row["applied"]) / 30))):
+            start = row["applied"] + 30 * i
+            windows.append(
+                db.execute(
+                    "SELECT coalesce(sum(total),0) AS total, coalesce(sum(errors),0) AS errors FROM sample WHERE incident=%s AND observed>=%s AND observed<%s",
+                    (key, start, start + 30),
+                ).fetchone()
+            )
+        state = health(windows)
+        db.execute(
+            "UPDATE incident SET state=%s,windows=%s WHERE id=%s",
+            (state, Jsonb(windows), key),
+        )
+        return state
