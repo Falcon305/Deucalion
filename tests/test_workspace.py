@@ -46,3 +46,29 @@ def test_row_policies():
             for table in ("sample", "receipts"):
                 db.execute(f"DELETE FROM {table} WHERE incident=%s", (key,))
             db.execute("DELETE FROM incident WHERE id=%s", (key,))
+
+
+def test_credentials_and_role_revocation(monkeypatch, tmp_path):
+    from access import Directory, Member, authorized, directory, hashed, identify
+
+    path = tmp_path / "access.json"
+    monkeypatch.setenv("DEUCALION_ACCESS_FILE", str(path))
+    with pytest.raises(RuntimeError):
+        directory()
+    member = Member(
+        workspace="north", role="admin", name="alex", token_hash=hashed("test-key")
+    )
+    config = Directory(members=[member])
+    path.write_text(config.model_dump_json())
+    assert identify("test-key", directory()) == member
+    assert identify("wrong", directory()) is None
+    assert not authorized("north", member.actor)
+    config.writes = ["north"]
+    path.write_text(config.model_dump_json())
+    assert authorized("north", member.actor)
+    assert not authorized("south", member.actor)
+    config.members = [member.model_copy(update={"role": "viewer"})]
+    path.write_text(config.model_dump_json())
+    assert not authorized("north", member.actor)
+    with pytest.raises(ValueError):
+        Directory(members=[member, member])
