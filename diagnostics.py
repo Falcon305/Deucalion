@@ -1,6 +1,9 @@
+import os
+
 from mcp.server.mcpserver import MCPServer
 
-from sandbox import connect
+from access import directory, identify
+from sandbox import scoped
 
 server = MCPServer("Deucalion")
 
@@ -8,7 +11,10 @@ server = MCPServer("Deucalion")
 @server.tool()
 def evidence(incident: int, source: str) -> dict:
     """Read one captured observation by its ID."""
-    with connect() as db:
+    member = identify(os.getenv("DEUCALION_MCP_KEY"), directory())
+    if member is None or member.role == "alerts":
+        return {"error": "Source unavailable"}
+    with scoped(member.workspace) as db:
         row = db.execute(
             "SELECT report FROM incident WHERE id=%s", (incident,)
         ).fetchone()

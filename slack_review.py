@@ -10,7 +10,7 @@ from fastapi import APIRouter, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
 from operations import decide, digest, slack_authorized
-from sandbox import connect
+from sandbox import scoped
 
 router = APIRouter()
 
@@ -18,7 +18,7 @@ router = APIRouter()
 def command(actor, text):
     parts = text.split()
     if parts == ["pending"]:
-        with connect() as db:
+        with scoped("local") as db:
             rows = db.execute(
                 """SELECT id FROM incident WHERE state='Review'
             AND (proposal->>'expires')::float8 > %s ORDER BY id DESC LIMIT 10""",
@@ -31,7 +31,7 @@ def command(actor, text):
     if len(parts) in (2, 3) and re.fullmatch("[1-9][0-9]{0,17}", parts[1]):
         key = int(parts[1])
         if parts[0] == "review" and len(parts) == 2:
-            with connect() as db:
+            with scoped("local") as db:
                 row = db.execute(
                     "SELECT proposal FROM incident WHERE id=%s AND state='Review'",
                     (key,),
@@ -54,7 +54,7 @@ def command(actor, text):
 @router.post("/api/slack")
 async def slack(request: Request):
     secret = os.getenv("SLACK_SIGNING_SECRET")
-    if not secret:
+    if not secret or "DEUCALION_ACCESS_FILE" in os.environ:
         raise HTTPException(404)
     ts = request.headers.get("x-slack-request-timestamp", "")
     signature = request.headers.get("x-slack-signature", "")

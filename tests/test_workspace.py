@@ -72,3 +72,106 @@ def test_credentials_and_role_revocation(monkeypatch, tmp_path):
     assert not authorized("north", member.actor)
     with pytest.raises(ValueError):
         Directory(members=[member, member])
+
+
+def test_access_boundaries(tmp_path, monkeypatch):
+    from unittest.mock import AsyncMock
+
+    from fastapi.testclient import TestClient
+
+    from access import Directory, Member, hashed
+    from api import app
+    from diagnostics import evidence
+    from operations import execute, investigate
+    from run_log import event
+
+    initialize()
+    path = tmp_path / "members.json"
+    monkeypatch.setenv("DEUCALION_ACCESS_FILE", str(path))
+    monkeypatch.setattr(app.state, "client", AsyncMock(), raising=False)
+    members = [
+        Member(workspace=space, name=role, role=role, token_hash=hashed(space + role))
+        for space in ("north", "south")
+        for role in ("alerts", "viewer", "responder", "admin", "owner")
+    ]
+    config = Directory(members=members)
+    path.write_text(config.model_dump_json())
+    client = TestClient(app)
+
+    def auth(key):
+        return {"Authorization": "Bearer " + key}
+
+    for url in ("session", "incidents", "costs", "replay"):
+        assert client.get("/api/" + url).status_code == 401
+        assert client.get("/api/" + url, headers=auth("northalerts")).status_code == 403
+    assert client.post("/api/demo", headers=auth("northviewer")).status_code == 403
+    assert client.post("/api/demo", headers=auth("local-reviewer")).status_code == 401
+    assert client.post("/api/slack").status_code == 404
+    alert = {"alerts": [{"fingerprint": str(uuid.uuid4()), "startsAt": "now"}]}
+    assert (
+        client.post("/api/alerts", json=alert, headers=auth("northadmin")).status_code
+        == 403
+    )
+    keys = []
+    try:
+        for space in ("north", "south"):
+
+            def deliver():
+                return client.post(
+                    "/api/alerts", json=alert, headers=auth(space + "alerts")
+                ).json()
+
+            key = deliver()[0]
+            keys.append(key)
+            assert deliver() == [key]
+            assert (
+                client.get("/api/incidents", headers=auth(space + "viewer")).json()[0][
+                    "id"
+                ]
+                == key
+            )
+        key, other = keys
+        assert key != other
+        with connect() as db:
+            db.execute(
+                "INSERT INTO sample VALUES (%s,%s,6,2,'test')", (key, time.time())
+            )
+            event(
+                db, key, "model", "completed", provider="test", model="private", cost=0
+            )
+        assert investigate(key) == "Review"
+        url = f"/api/incidents/{key}"
+        assert client.get(url, headers=auth("southowner")).status_code == 404
+        assert client.get("/api/costs", headers=auth("southviewer")).json() == []
+        assert (
+            client.get("/api/costs", headers=auth("northviewer")).json()[0]["model"]
+            == "private"
+        )
+        monkeypatch.setenv("DEUCALION_MCP_KEY", "southviewer")
+        assert "error" in evidence(key, "metric")
+        monkeypatch.setenv("DEUCALION_MCP_KEY", "northviewer")
+        assert evidence(key, "metric")["id"] == "metric"
+        row = client.get(url, headers=auth("northviewer")).json()
+
+        def approve(token):
+            return client.post(
+                url + "/decision",
+                json=dict(approve=True, action=row["action"]),
+                headers=auth(token),
+            ).status_code
+
+        assert approve("northowner") == 403
+        config.writes = ["north", "south"]
+        path.write_text(config.model_dump_json())
+        assert approve("southowner") == 409
+        assert approve("northresponder") == approve("northviewer") == 403
+        assert approve("northadmin") == 200
+        config.writes = []
+        path.write_text(config.model_dump_json())
+        assert execute(key) == "Blocked"
+        path.unlink()
+        assert client.get(url, headers=auth("northowner")).status_code == 503
+    finally:
+        with connect() as db:
+            db.execute("DELETE FROM sample WHERE incident=ANY(%s)", (keys,))
+            db.execute("DELETE FROM incident WHERE id=ANY(%s)", (keys,))

@@ -7,12 +7,13 @@ from pathlib import Path
 from psycopg.types.json import Jsonb
 from temporalio import activity
 
+from access import authorized
 from critic import proposed_target
 from inference import Inference
 from investigate import diagnose, snapshot
 from planner import investigate_sources
 from run_log import Timer, attempt, event, observed, record
-from sandbox import connect
+from sandbox import connect, scoped
 from telemetry import collect
 
 
@@ -69,7 +70,11 @@ def investigate(key: int) -> str:
         record(key, "trace", "unavailable", reason="Simulated payment trace outage")
         if attempt() == 1 and activity.in_activity():
             raise ConnectionError("Simulated payment trace outage")
-    connected = not outage and os.getenv("DEUCALION_CONNECTED") == "1"
+    connected = (
+        row["workspace"] == "local"
+        and not outage
+        and os.getenv("DEUCALION_CONNECTED") == "1"
+    )
     snapshot_time = Timer()
     evidence = snapshot(row, samples, connected=connected or outage)
     if not connected and not outage:
@@ -106,7 +111,7 @@ def investigate(key: int) -> str:
         record(key, "model", status, (at, elapsed), provider=provider, **fields)
 
     analysis = Timer()
-    if os.getenv("DEUCALION_MODEL"):
+    if row["workspace"] == "local" and os.getenv("DEUCALION_MODEL"):
         session = Inference(observer=log_call)
         try:
             report = investigate_sources(evidence, session)
@@ -164,8 +169,8 @@ def review_time(row):
         return created, round(max(0, time.time() - created) * 1000, 3)
 
 
-def decide(key, action, approve, actor):
-    with connect() as db:
+def decide(key, action, approve, actor, workspace="local"):
+    with scoped(workspace) as db:
         row = lock(db, key)
         if (
             not row
@@ -208,8 +213,12 @@ def execute(key: int) -> str:
             allowed()
             and d["approve"]
             and (
-                (reviewer() and d["reviewer"] == digest(reviewer()))
-                or slack_authorized(d["reviewer"])
+                (
+                    (reviewer() and d["reviewer"] == digest(reviewer()))
+                    or slack_authorized(d["reviewer"])
+                )
+                if row["workspace"] == "local"
+                else authorized(row["workspace"], d["reviewer"])
             )
             and d["action"] == digest(p)
             and p["target"] == "payment.timeout"

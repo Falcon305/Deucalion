@@ -3,23 +3,25 @@ import secrets
 import time
 import uuid
 from contextlib import asynccontextmanager
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel
 from temporalio.client import Client
 from temporalio.exceptions import WorkflowAlreadyStartedError
 
+from access import LOCAL, Member, authorized, directory, identify
 from critic import review as review_evidence
 from operations import decide, digest, reviewer
 from run_log import Timer, event
-from sandbox import connect, initialize
+from sandbox import initialize, scoped
 from slack_review import router
 from workflow import Investigation
 
 
 @asynccontextmanager
 async def lifespan(app):
+    directory()
     initialize()
     app.state.client = await Client.connect("localhost:17233")
     yield
@@ -27,6 +29,39 @@ async def lifespan(app):
 
 app = FastAPI(lifespan=lifespan)
 app.include_router(router)
+
+
+def principal(authorization: str = Header("")):
+    token = authorization[7:] if authorization.startswith("Bearer ") else ""
+    try:
+        member = identify(token, directory())
+    except RuntimeError:
+        raise HTTPException(503, detail="Workspace access unavailable") from None
+    if member is None:
+        raise HTTPException(401, detail="Workspace key required")
+    return member
+
+
+def human(member: Annotated[Member, Depends(principal)]):
+    if member.role == "alerts":
+        raise HTTPException(403, detail="Dashboard access required")
+    return member
+
+
+User = Annotated[Member, Depends(human)]
+
+
+@app.get("/api/session")
+def session(user: User):
+    return dict(
+        workspace=user.workspace,
+        name=user.name,
+        role=user.role,
+        local=user == LOCAL,
+        starts=user.starts,
+        reviews=user.reviews,
+        writes=user == LOCAL or authorized(user.workspace, user.actor),
+    )
 
 
 class Alert(BaseModel):
@@ -39,18 +74,21 @@ class Delivery(BaseModel):
     alerts: list[Alert]
 
 
-async def intake(delivery, scenario="checkout"):
+async def intake(delivery, scenario="checkout", user=LOCAL):
     keys = []
     for alert in delivery.alerts:
         if alert.status != "firing":
             continue
         timer = Timer()
-        fingerprint = digest([alert.fingerprint, alert.startsAt])
-        with connect() as db:
+        fingerprint = digest(
+            ([user.workspace] if user != LOCAL else [])
+            + [alert.fingerprint, alert.startsAt]
+        )
+        with scoped(user.workspace) as db:
             row = db.execute(
-                """INSERT INTO incident(fingerprint,opened,scenario) VALUES (%s,%s,%s)
+                """INSERT INTO incident(fingerprint,opened,scenario,workspace) VALUES (%s,%s,%s,%s)
             ON CONFLICT(fingerprint) DO UPDATE SET fingerprint=excluded.fingerprint RETURNING id,started""",
-                (fingerprint, timer.at, scenario),
+                (fingerprint, timer.at, scenario, user.workspace),
             ).fetchone()
         key = row["id"]
         if not row["started"]:
@@ -63,7 +101,7 @@ async def intake(delivery, scenario="checkout"):
                 )
             except WorkflowAlreadyStartedError:
                 pass
-            with connect() as db:
+            with scoped(user.workspace) as db:
                 if db.execute(
                     "UPDATE incident SET started=true WHERE id=%s AND NOT started",
                     (key,),
@@ -74,37 +112,49 @@ async def intake(delivery, scenario="checkout"):
 
 
 @app.post("/api/alerts")
-async def alerts(body: Delivery, authorization: str = Header("")):
-    if not secrets.compare_digest(
-        authorization, "Bearer " + os.getenv("ALERT_TOKEN", "local-alert")
+async def alerts(
+    body: Delivery,
+    user: Annotated[Member, Depends(principal)],
+    authorization: str = Header(""),
+):
+    if user != LOCAL:
+        if user.role != "alerts":
+            raise HTTPException(403, detail="Alert key required")
+        return await intake(body, user=user)
+    secret = os.getenv("ALERT_TOKEN", "local-alert")
+    if not secret or not secrets.compare_digest(
+        authorization.encode(), ("Bearer " + secret).encode()
     ):
         raise HTTPException(401)
     return await intake(body)
 
 
 @app.post("/api/demo")
-async def demo(scenario: Literal["checkout", "trace-outage"] = "checkout"):
+async def demo(user: User, scenario: Literal["checkout", "trace-outage"] = "checkout"):
+    if not user.starts:
+        raise HTTPException(403, detail="Responder access required")
     return (
         await intake(
             Delivery(
                 alerts=[Alert(fingerprint=str(uuid.uuid4()), startsAt=str(time.time()))]
             ),
             scenario,
+            user,
         )
     )[0]
 
 
 @app.get("/api/incidents")
-def incidents():
-    with connect() as db:
+def incidents(user: User):
+    with scoped(user.workspace) as db:
         return db.execute(
             "SELECT id,state,opened FROM incident WHERE started ORDER BY id DESC LIMIT 50"
         ).fetchall()
 
 
 @app.get("/api/incidents/{key}")
-def detail(key: int):
-    with connect() as db:
+def detail(key: int, user: User = LOCAL):
+    with scoped(user.workspace) as db:
         row = db.execute(
             "SELECT id,opened,state,report,proposal,applied,windows,decision FROM incident WHERE id=%s",
             (key,),
@@ -141,26 +191,36 @@ class Decision(BaseModel):
 
 
 @app.post("/api/incidents/{key}/decision")
-def review(key: int, body: Decision, authorization: str = Header("")):
-    if not reviewer() or not secrets.compare_digest(
-        authorization, "Bearer " + reviewer()
-    ):
-        raise HTTPException(403, detail="Reviewer token required")
-    if not decide(key, body.action, body.approve, digest(reviewer())):
+def review(key: int, body: Decision, user: User, authorization: str = Header("")):
+    if user == LOCAL:
+        if not reviewer() or not secrets.compare_digest(
+            authorization.encode(), ("Bearer " + reviewer()).encode()
+        ):
+            raise HTTPException(403, detail="Reviewer token required")
+        actor = digest(reviewer())
+    else:
+        if not user.reviews or (
+            body.approve and not authorized(user.workspace, user.actor)
+        ):
+            raise HTTPException(
+                403, detail="Review permission or workspace writes disabled"
+            )
+        actor = user.actor
+    if not decide(key, body.action, body.approve, actor, user.workspace):
         raise HTTPException(409, detail="Proposal changed or expired")
     return {"accepted": True}
 
 
 @app.get("/api/replay")
-def replay(split: Literal["dev", "challenge", "release", "all"] = "dev"):
+def replay(user: User, split: Literal["dev", "challenge", "release", "all"] = "dev"):
     from replay import compare
 
     return compare(split=split)
 
 
 @app.get("/api/costs")
-def costs():
-    with connect() as db:
+def costs(user: User = LOCAL):
+    with scoped(user.workspace) as db:
         rows = db.execute("""WITH recent AS (
             SELECT id FROM incident WHERE started ORDER BY id DESC LIMIT 50
         )
