@@ -1,6 +1,6 @@
 # Deucalion handoff · 13 December 2026
 
-**Resume from Phase 3 on `main`.** The default demo uses fixtures. Set `DEUCALION_CONNECTED=1` to collect telemetry and optionally configure GitHub and Slack as described in the [README](README.md#connected-sandbox).
+**Resume from Phase 4 on `main`.** The default demo uses fixtures. Set `DEUCALION_CONNECTED=1` to collect telemetry and optionally configure GitHub and Slack as described in the [README](README.md#connected-sandbox).
 
 ## Resume locally
 
@@ -13,6 +13,12 @@ git status --short --branch
 Open [the dashboard](http://127.0.0.1:3000) and choose **New simulation**. Leave `DEUCALION_MODEL` unset for the deterministic walkthrough. Select **Deployment regression** to inspect counterevidence, then **Upstream timeout** to check the trace and metric. Use the default sandbox token `local-reviewer` to approve. Expect two consecutive 30-second windows, each with at least 50 requests and under 1% errors. In connected mode, expect moderate confidence, a Jaeger link and no seeded deployment.
 
 For shutdown, press Ctrl+C in the launcher terminal and run `docker compose --profile connected stop`. Keep the Temporal container to preserve workflow history. Postgres data lives in a named volume. A pending approval expires after 15 minutes, including time spent offline.
+
+## Phase 4 verification
+
+- `uv run python crash_check.py` interrupted the executor after commit. A replacement worker completed the workflow with the same timestamp, one receipt and one version increment. Both 30-second windows passed with 330 requests total and no errors. See the [recovery check](README.md#reproduce-worker-recovery) before repeating it.
+- Replay Lab includes 30 new challenge cases. Run `uv run python replay.py --split all` for all 50 synthetic cases. Rules matched all labels including 18 abstentions and proposed six allowed changes. These are regression fixtures.
+- A read-only check of public `withastro/docs` with `DEUCALION_ENVIRONMENT=Production` returned different commit and deployment SHAs and a successful deployment status. Status evidence remains separate from causal evidence.
 
 ## What works
 
@@ -42,8 +48,8 @@ The same five synthetic cases produced 5/5 for evidence rules and 1/5 for the la
 
 ## Next session
 
-1. Test the slash command against a dedicated Slack workspace once credentials and an HTTPS route are available. Expose only the signed endpoint.
-2. Evaluate a repository with real deployment history. Capture deployment statuses and pagination before drawing any rollout conclusions.
-3. Collect new replay cases with partial telemetry and unfamiliar failures. Keep the sandbox executor as the only writer. Runbook retrieval, multi-tenancy and hosted deployment remain future work.
+1. For Phase 5, build the run inspector from the project brief. Record per-stage durations, retries, connector failures and model costs. Show a failed investigation end to end in the dashboard.
+2. Evaluate retrieval over permission-scoped runbooks and historical cases with verifiable passage citations. Keep reference material separate from commands and approval decisions.
+3. Verify Slack against a dedicated workspace when credentials and an HTTPS route are available. Only expose the signed endpoint. Multi-tenancy and hosted deployment remain future work.
 
 Follow [AGENTS.md](AGENTS.md) for graph-first discovery and frequent one-sentence commits. See the [README](README.md) for ports, provider configuration and the walkthrough.

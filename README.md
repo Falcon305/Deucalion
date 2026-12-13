@@ -58,11 +58,11 @@ Run `DEUCALION_CONNECTED=1 ./demo.sh` to add real telemetry collection to the si
 | [Grafana](http://127.0.0.1:13000/d/checkout) | The provisioned dashboard plots traffic and logs. The report freezes one minute of aggregate Prometheus counters. These counts span incidents and may reset on restart. |
 | Loki on port 13100 | A count of up to 30 matching timeout batches for this incident, with the last observed timestamp. |
 | Postgres | A fixed read-only query counts database sessions and lock waiters at collection time. |
-| GitHub, optional | The latest default-branch commit and most recent matching deployment request from the first 30 records, each limited to the alert opening time. |
+| GitHub, optional | The latest default-branch commit, latest matching deployment request and its reported status at alert time. |
 
-Connected mode omits the seeded deployment note. A missing or unrecognized trace leaves the diagnosis inconclusive. A matching payment timeout and failed checkout counts can yield moderate confidence. Other sources provide context only. An empty result and a failed read have distinct labels. The MCP tool also accepts `postgres`, `prometheus`, `loki`, `github-commits` and `github-deployments` for captured reports.
+Connected mode omits the seeded deployment note. A missing or unrecognized trace leaves the diagnosis inconclusive. A matching payment timeout and failed checkout counts can yield moderate confidence. Other sources provide context only. An empty result and a failed read have distinct labels. The MCP tool also accepts `postgres`, `prometheus`, `loki`, `github-commits`, `github-deployments` and `github-statuses` for captured reports.
 
-To include GitHub, set `DEUCALION_GITHUB_REPO=owner/repository` and optionally `DEUCALION_ENVIRONMENT` (default `production`). Supply `DEUCALION_GITHUB_TOKEN` through your shell for private repositories. Use a fine-grained token restricted to that repository with read access to Contents and Deployments. The launcher passes this token to the worker. The connector retains the SHA, timestamp and commit URL. A deployment request does not establish successful rollout. GitHub metadata stays outside the model prompt.
+To include GitHub, set `DEUCALION_GITHUB_REPO=owner/repository` and optionally `DEUCALION_ENVIRONMENT` (default `production`). Supply `DEUCALION_GITHUB_TOKEN` through your shell for private repositories. Use a fine-grained token restricted to that repository with read access to Contents and Deployments. The launcher passes this token to the worker. The connector retains the SHA, timestamp and commit URL. Deployment and status reads each scan up to three pages of 30 records, stopping on the first page with an eligible record. Reaching the limit with more pages remains inconclusive. Only a status returned for that request can establish what GitHub reported. A successful status alone cannot establish what caused the incident. GitHub metadata stays outside the model prompt.
 
 ## Optional Slack review
 
@@ -84,16 +84,20 @@ A deterministic critic checks the proposed service and cause against the sandbox
 
 Each strategy sees the same frozen observations up to the incident cutoff. The scorer keeps the answer key separate and checks for an exact match on service and cause. Replay has no path to the action executor.
 
-| Strategy | Development matches | Reserved matches | Development abstentions |
-| --- | ---: | ---: | ---: |
-| Blame the latest deployment | 3/15 | 1/5 | 0 |
-| Follow the evidence rules | 15/15 | 5/5 | 3 |
+| Strategy | Development | Reserved | Challenge | Total | Abstentions | Proposals outside allowed actions |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Blame the latest deployment | 3/15 | 1/5 | 8/30 | 12/50 | 11 | 0 of 0 |
+| Follow the evidence rules | 15/15 | 5/5 | 30/30 | 50/50 | 18 | 0 of 6 |
 
-These results measure scripted behavior on [20 synthetic cases](cases.json) with shared templates and explicit failure markers. Three development cases reward abstaining when evidence is missing. Run the optional model benchmark separately to measure performance on your hardware.
+These [50 synthetic cases](cases.json) check known behavior. The rules and cases share failure markers and were developed together. The scores measure regression coverage. Independent incidents would be needed to estimate real-world accuracy.
+
+The challenge set covers late or missing evidence, unknown traces, conflicting rollout data, zero errors and embedded instructions. Labels describe what the available evidence establishes at the cutoff. In 18 of the 50 cases the expected answer is inconclusive. Only confirmed payment dependency failures permit proposing `payment.timeout`. Replay uses the same proposal rule as the live worker and compares the result with a per-case allowlist. No replay can approve or apply a change.
 
 ```bash
 uv run python replay.py                  # 15 development cases
 uv run python replay.py --split release  # 5 reserved cases
+uv run python replay.py --split challenge
+uv run python replay.py --split all      # 50 cases
 uv run python replay.py --model          # Add single-pass and agent runs
 ```
 
@@ -158,6 +162,20 @@ Ollama uses the loopback chat endpoint on port 11434. For OpenAI, set `DEUCALION
 Expand the token count under **Investigation** to see the model, latency and input/output tokens for each call. Ollama reports zero API charges and excludes hardware and power costs. For OpenAI, configure USD rates with `INPUT_PER_MILLION` and `OUTPUT_PER_MILLION`. A distinct triage model uses `TRIAGE_INPUT_PER_MILLION` and `TRIAGE_OUTPUT_PER_MILLION`. Missing prices leave the total unknown.
 
 </details>
+
+## Reproduce worker recovery
+
+Run the check from the project root with the demo stopped, the model and connected mode unset, and sandbox writes enabled.
+
+```bash
+docker compose up -d --wait db temporal
+uv run python crash_check.py
+docker compose stop db temporal
+```
+
+The check creates a temporary simulated incident on a unique Temporal queue and approves only that test proposal. The first worker exits immediately after committing the sandbox change, before acknowledging the activity. The replacement receives the retry and reads the persisted state. The check requires one receipt with the original timestamp and action digest, exactly one version increment and two healthy recovery windows. It then removes its temporary database rows. Allow about 90 seconds. CI runs this check on every push and pull request.
+
+In a normal simulation, expand **Execution receipt** after approval to compare the action digest, timestamp and version transition with the proposed change. Postgres commits the receipt and fault update together. This guarantee covers the local sandbox transaction. External writes would require their own idempotency controls.
 
 ## Run the checks
 
