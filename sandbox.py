@@ -2,6 +2,8 @@
 
 import os
 import time
+from contextlib import contextmanager
+from pathlib import Path
 
 import httpx
 import psycopg
@@ -25,9 +27,18 @@ def connect():
     )
 
 
+@contextmanager
+def scoped(workspace):
+    with connect() as db:
+        db.execute("SET LOCAL ROLE deucalion_request")
+        db.execute("SELECT set_config('deucalion.workspace',%s,true)", (workspace,))
+        yield db
+
+
 def initialize():
     with connect() as db:
         db.execute("""
+        SELECT pg_advisory_xact_lock(7245001);
         CREATE TABLE IF NOT EXISTS incident (
           id serial PRIMARY KEY, fingerprint text UNIQUE, opened float8 NOT NULL,
           fault boolean DEFAULT true, version int DEFAULT 1,
@@ -49,6 +60,7 @@ def initialize():
           action text PRIMARY KEY, incident int UNIQUE REFERENCES incident, applied float8
         );
         """)
+        db.execute(Path(__file__).with_name("workspace.sql").read_text())
 
 
 def checkout(fault, index):
