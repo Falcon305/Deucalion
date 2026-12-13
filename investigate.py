@@ -113,16 +113,20 @@ def diagnose(evidence, strategy="rules", timeout=85, session=None):
     return report if strategy == "latest" else review(report)
 
 
-def snapshot(row, samples):
+def snapshot(row, samples, *, connected=False):
     opened = row["opened"]
-    evidence = [
-        dict(
-            id="change",
-            title="Checkout deployment",
-            detail="checkout v2.18.4 • receipt copy only. Errors affect both checkout versions.",
-            at=opened - 180,
-        )
-    ]
+    evidence = (
+        []
+        if connected
+        else [
+            dict(
+                id="change",
+                title="Checkout deployment",
+                detail="checkout v2.18.4 • receipt copy only. Errors affect both checkout versions.",
+                at=opened - 180,
+            )
+        ]
+    )
     if samples:
         total = sum(s["total"] for s in samples)
         errors = sum(s["errors"] for s in samples)
@@ -135,7 +139,7 @@ def snapshot(row, samples):
             )
         )
         failure = next((s for s in samples if s["errors"]), None)
-        if failure:
+        if failure and not connected:
             evidence.append(
                 dict(
                     id="trace",

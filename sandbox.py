@@ -3,13 +3,16 @@
 import os
 import time
 
+import httpx
 import psycopg
+from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.trace import StatusCode
 from prometheus_client import Counter, start_http_server
 from psycopg.rows import dict_row
 
-tracer = TracerProvider().get_tracer("checkout")
+provider = TracerProvider(resource=Resource.create({"service.name": "checkout"}))
+tracer = provider.get_tracer("checkout")
 requests = Counter("checkout_requests", "Synthetic checkout requests", ["outcome"])
 
 
@@ -46,6 +49,7 @@ def checkout(fault, index):
         with tracer.start_as_current_span("payment.authorize") as payment:
             failed = fault and index % 3 == 0
             if failed:
+                payment.set_attribute("error.type", "upstream_timeout")
                 payment.set_status(StatusCode.ERROR, "upstream timeout")
                 root.set_status(StatusCode.ERROR)
             requests.labels("error" if failed else "ok").inc()
@@ -54,8 +58,22 @@ def checkout(fault, index):
 
 def traffic():
     initialize()
+    connected = os.getenv("DEUCALION_CONNECTED") == "1"
+    if connected:
+        from opentelemetry.exporter.otlp.proto.http.trace_exporter import (
+            OTLPSpanExporter,
+        )
+        from opentelemetry.sdk.trace.export import BatchSpanProcessor
+
+        exporter = OTLPSpanExporter(
+            endpoint="http://127.0.0.1:14318/v1/traces", timeout=2
+        )
+        provider.add_span_processor(
+            BatchSpanProcessor(exporter, schedule_delay_millis=250)
+        )
     start_http_server(18081)
     while True:
+        messages = []
         with connect() as db:
             active = db.execute(
                 "SELECT id, fault FROM incident WHERE state IN ('Investigating','Review','Verifying') FOR SHARE"
@@ -71,6 +89,26 @@ def traffic():
                         batch[0][1],
                     ),
                 )
+                if connected and batch[0][0]:
+                    messages.append(
+                        [
+                            str(time.time_ns()),
+                            f"incident={row['id']} payment.authorize timeout trace={batch[0][1]}",
+                        ]
+                    )
+        if messages:
+            try:
+                httpx.post(
+                    "http://127.0.0.1:13100/loki/api/v1/push",
+                    json={
+                        "streams": [
+                            {"stream": {"service": "checkout"}, "values": messages}
+                        ]
+                    },
+                    timeout=0.5,
+                ).raise_for_status()
+            except httpx.HTTPError:
+                print("Loki delivery failed", flush=True)
         time.sleep(1)
 
 

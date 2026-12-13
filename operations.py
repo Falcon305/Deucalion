@@ -10,6 +10,7 @@ from temporalio import activity
 from investigate import diagnose, snapshot
 from planner import investigate_sources
 from sandbox import connect
+from telemetry import collect
 
 
 def lock(db, key):
@@ -42,7 +43,15 @@ def investigate(key: int) -> str:
         samples = db.execute(
             "SELECT * FROM sample WHERE incident=%s ORDER BY observed LIMIT 10", (key,)
         ).fetchall()
-    evidence = snapshot(row, samples)
+    connected = os.getenv("DEUCALION_CONNECTED") == "1"
+    evidence = snapshot(row, samples, connected=connected)
+    if connected:
+        context = collect(row, samples)
+        evidence.extend(
+            item
+            for item in context
+            if item["id"] == "trace" and item["status"] == "captured"
+        )
     try:
         report = (
             investigate_sources(evidence)
@@ -57,6 +66,8 @@ def investigate(key: int) -> str:
             strategy="model",
             cost=None,
         )
+    if connected:
+        report["context"] = context
     proposal = None
     state = "Inconclusive"
     if (

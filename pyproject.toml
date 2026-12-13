@@ -2,7 +2,18 @@
 name = "deucalion"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = ["fastapi", "uvicorn", "psycopg[binary]", "temporalio", "prometheus-client", "opentelemetry-sdk", "httpx", "openai", "mcp"]
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "psycopg[binary]",
+    "temporalio",
+    "prometheus-client",
+    "opentelemetry-sdk",
+    "httpx",
+    "openai",
+    "mcp",
+    "opentelemetry-exporter-otlp-proto-http>=1.46.1",
+]
 
 [dependency-groups]
 dev = ["pytest", "ruff"]
