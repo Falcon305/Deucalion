@@ -241,3 +241,22 @@ def test_unrecognized_proposal_is_blocked_even_if_approved(incident):
         ).fetchone()["proposal"]
     assert decide(key, digest(proposal), True, digest(reviewer()))
     assert execute(key) == "Blocked"
+
+
+def test_run_log_tracks_state_changes_without_reviewer(incident):
+    from api import detail
+
+    key, action = incident
+    assert decide(key, action, True, digest(reviewer()))
+    assert execute(key) == execute(key) == "Verifying"
+    events = detail(key)["events"]
+    assert [e["stage"] for e in events] == [
+        "samples",
+        "fixtures",
+        "diagnosis",
+        "approval",
+        "execute",
+    ]
+    assert events[-1]["status"] == "applied" and events[-1]["duration_ms"] >= 0
+    assert events[-2]["fields"] == {"channel": "Dashboard"}
+    assert digest(reviewer()) not in str(events)

@@ -10,6 +10,7 @@ import httpx
 import psycopg
 
 from github_evidence import github_changes
+from run_log import timed_read
 from sandbox import connect
 
 JAEGER = "http://127.0.0.1:16686"
@@ -110,6 +111,7 @@ def trace(client, trace_id, opened, cutoff):
                 }
 
 
+@timed_read
 def capture(source, title, cutoff, read):
     item = dict(id=source, title=title, at=cutoff)
     try:

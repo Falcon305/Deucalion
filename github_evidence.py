@@ -6,6 +6,8 @@ from datetime import datetime, timezone
 
 import httpx
 
+from run_log import timed_read
+
 
 def timestamp(value):
     return datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
@@ -65,6 +67,7 @@ def github_changes(repo, cutoff, token=None, transport=None):
         return results
 
 
+@timed_read
 def lookup(client, path, title, cutoff, params):
     kind = path.split("/")[-1]
     item = dict(id="github-" + kind, title=title, at=cutoff, status="unavailable")

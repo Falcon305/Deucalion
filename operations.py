@@ -10,6 +10,7 @@ from temporalio import activity
 from critic import proposed_target
 from investigate import diagnose, snapshot
 from planner import investigate_sources
+from run_log import Timer, attempt, event, observed, record
 from sandbox import connect
 from telemetry import collect
 
@@ -44,7 +45,9 @@ def allowed():
 
 
 @activity.defn
+@observed
 def investigate(key: int) -> str:
+    timer = Timer()
     with connect() as db:
         row = lock(db, key)
         if row["report"]:
@@ -52,15 +55,49 @@ def investigate(key: int) -> str:
         samples = db.execute(
             "SELECT * FROM sample WHERE incident=%s ORDER BY observed LIMIT 10", (key,)
         ).fetchall()
-    connected = os.getenv("DEUCALION_CONNECTED") == "1"
-    evidence = snapshot(row, samples, connected=connected)
+        event(
+            db,
+            key,
+            "samples",
+            "captured" if samples else "empty",
+            timer,
+            batches=len(samples),
+        )
+    outage = row["scenario"] == "trace-outage"
+    if outage:
+        record(key, "trace", "unavailable", reason="Simulated payment trace outage")
+        if attempt() == 1 and activity.in_activity():
+            raise ConnectionError("Simulated payment trace outage")
+    connected = not outage and os.getenv("DEUCALION_CONNECTED") == "1"
+    snapshot_time = Timer()
+    evidence = snapshot(row, samples, connected=connected or outage)
+    if not connected and not outage:
+        record(
+            key,
+            "fixtures",
+            "captured",
+            snapshot_time,
+            sources=[item["id"] for item in evidence],
+        )
     if connected:
         context = collect(row, samples)
+        with connect() as db:
+            for item in context:
+                timing = item.pop("_timing", None)
+                event(
+                    db,
+                    key,
+                    item["id"],
+                    item["status"],
+                    timing,
+                    reason=item["detail"] if item["status"] != "captured" else None,
+                )
         evidence.extend(
             item
             for item in context
             if item["id"] == "trace" and item["status"] == "captured"
         )
+    analysis = Timer()
     try:
         report = (
             investigate_sources(evidence)
@@ -93,6 +130,16 @@ def investigate(key: int) -> str:
         current = lock(db, key)
         if current["report"]:
             return current["state"]
+        event(
+            db,
+            key,
+            "diagnosis",
+            state,
+            analysis,
+            strategy=report["strategy"],
+            cause=report["cause"],
+            reads=report["reads"],
+        )
         db.execute(
             "UPDATE incident SET state=%s,report=%s,proposal=%s WHERE id=%s",
             (state, Jsonb(report), Jsonb(proposal), key),
@@ -110,6 +157,13 @@ def decide(key, action, approve, actor):
             or time.time() >= row["proposal"]["expires"]
         ):
             return False
+        event(
+            db,
+            key,
+            "approval",
+            "approved" if approve else "rejected",
+            channel="Slack" if actor.startswith("slack:") else "Dashboard",
+        )
         decision = dict(action=action, approve=approve, reviewer=actor, at=time.time())
         db.execute(
             "UPDATE incident SET decision=%s,state=%s WHERE id=%s",
@@ -119,11 +173,14 @@ def decide(key, action, approve, actor):
 
 
 @activity.defn
+@observed
 def execute(key: int) -> str:
+    timer = Timer()
     with connect() as db:
         row = lock(db, key)
         if row["state"] == "Review" and row["proposal"]["expires"] <= time.time():
             db.execute("UPDATE incident SET state='Expired' WHERE id=%s", (key,))
+            event(db, key, "approval", "expired")
             return "Expired"
         if row["state"] != "Approved":
             return row["state"]
@@ -147,7 +204,9 @@ def execute(key: int) -> str:
         )
         if not valid:
             db.execute("UPDATE incident SET state='Blocked' WHERE id=%s", (key,))
+            event(db, key, "execute", "blocked", timer)
             return "Blocked"
+        event(db, key, "execute", "applied", timer, version=p["version"] + 1)
         db.execute("INSERT INTO receipts VALUES (%s,%s,%s)", (d["action"], key, now))
         db.execute(
             "UPDATE incident SET state='Verifying',fault=false,version=version+1,applied=%s WHERE id=%s",
@@ -170,7 +229,9 @@ def health(windows):
 
 
 @activity.defn
+@observed
 def verify(key: int) -> str:
+    timer = Timer()
     with connect() as db:
         row = lock(db, key)
         if row["state"] != "Verifying":
@@ -185,6 +246,8 @@ def verify(key: int) -> str:
                 ).fetchone()
             )
         state = health(windows)
+        if windows != row["windows"]:
+            event(db, key, "verify", state, timer, windows=len(windows), **windows[-1])
         db.execute(
             "UPDATE incident SET state=%s,windows=%s WHERE id=%s",
             (state, Jsonb(windows), key),

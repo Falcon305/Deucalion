@@ -12,6 +12,7 @@ from temporalio.exceptions import WorkflowAlreadyStartedError
 
 from critic import review as review_evidence
 from operations import decide, digest, reviewer
+from run_log import Timer, event
 from sandbox import connect, initialize
 from slack_review import router
 from workflow import Investigation
@@ -38,17 +39,18 @@ class Delivery(BaseModel):
     alerts: list[Alert]
 
 
-async def intake(delivery):
+async def intake(delivery, scenario="checkout"):
     keys = []
     for alert in delivery.alerts:
         if alert.status != "firing":
             continue
+        timer = Timer()
         fingerprint = digest([alert.fingerprint, alert.startsAt])
         with connect() as db:
             row = db.execute(
-                """INSERT INTO incident(fingerprint,opened) VALUES (%s,%s)
+                """INSERT INTO incident(fingerprint,opened,scenario) VALUES (%s,%s,%s)
             ON CONFLICT(fingerprint) DO UPDATE SET fingerprint=excluded.fingerprint RETURNING id,started""",
-                (fingerprint, time.time()),
+                (fingerprint, timer.at, scenario),
             ).fetchone()
         key = row["id"]
         if not row["started"]:
@@ -62,7 +64,11 @@ async def intake(delivery):
             except WorkflowAlreadyStartedError:
                 pass
             with connect() as db:
-                db.execute("UPDATE incident SET started=true WHERE id=%s", (key,))
+                if db.execute(
+                    "UPDATE incident SET started=true WHERE id=%s AND NOT started",
+                    (key,),
+                ).rowcount:
+                    event(db, key, "intake", "started", timer, scenario=scenario)
         keys.append(key)
     return keys
 
@@ -77,12 +83,13 @@ async def alerts(body: Delivery, authorization: str = Header("")):
 
 
 @app.post("/api/demo")
-async def demo():
+async def demo(scenario: Literal["checkout", "trace-outage"] = "checkout"):
     return (
         await intake(
             Delivery(
                 alerts=[Alert(fingerprint=str(uuid.uuid4()), startsAt=str(time.time()))]
-            )
+            ),
+            scenario,
         )
     )[0]
 
@@ -111,6 +118,11 @@ def detail(key: int):
             analysis = review_evidence(report.copy())
             for field in ("hypotheses", "confidence", "critic"):
                 report[field] = analysis[field]
+        row["events"] = db.execute(
+            """SELECT id,at,stage,status,attempt,duration_ms,fields
+            FROM run_event WHERE incident=%s ORDER BY at,id""",
+            (key,),
+        ).fetchall()
         row["action"] = digest(row["proposal"])
         if row["applied"]:
             row["receipt"] = db.execute(

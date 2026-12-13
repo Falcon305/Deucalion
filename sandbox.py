@@ -34,6 +34,13 @@ def initialize():
           state text DEFAULT 'Investigating', report jsonb, proposal jsonb, decision jsonb,
           applied float8, windows jsonb DEFAULT '[]', started boolean DEFAULT false
         );
+        ALTER TABLE incident ADD COLUMN IF NOT EXISTS scenario text DEFAULT 'checkout';
+        CREATE TABLE IF NOT EXISTS run_event (
+          id bigserial PRIMARY KEY, incident int NOT NULL REFERENCES incident ON DELETE CASCADE,
+          at float8 NOT NULL, stage text NOT NULL, status text NOT NULL,
+          attempt int NOT NULL, duration_ms float8, fields jsonb NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS run_event_incident ON run_event(incident,at,id);
         CREATE TABLE IF NOT EXISTS sample (
           incident int REFERENCES incident, observed float8, total int, errors int,
           trace text, PRIMARY KEY (incident,observed)
