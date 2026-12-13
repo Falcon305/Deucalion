@@ -72,11 +72,17 @@ async def check():
             result = await handle.result()
             row = read(key)
             with connect() as db:
+                retries = db.execute(
+                    """SELECT attempt FROM run_event
+                     WHERE incident=%s AND stage='execute' AND status='retry'""",
+                    (key,),
+                ).fetchall()
                 receipts = db.execute(
                     "SELECT action,applied FROM receipts WHERE incident=%s", (key,)
                 ).fetchall()
             if not (
                 result == row["state"] == "Verified"
+                and any(r["attempt"] >= 2 for r in retries)
                 and row["version"] == 2
                 and not row["fault"]
                 and committed["applied"] == row["applied"]
