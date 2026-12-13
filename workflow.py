@@ -12,10 +12,11 @@ class Investigation:
         state = await workflow.execute_activity(
             "investigate",
             key,
-            schedule_to_close_timeout=timedelta(minutes=2),
+            start_to_close_timeout=timedelta(minutes=3),
+            schedule_to_close_timeout=timedelta(minutes=7),
             retry_policy=RetryPolicy(maximum_attempts=2),
         )
-        while state == "Review":
+        while state in ("Review", "Approved"):
             await workflow.sleep(2)
             state = await workflow.execute_activity(
                 "execute", key, start_to_close_timeout=timedelta(seconds=10)

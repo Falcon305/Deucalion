@@ -8,14 +8,14 @@ from operations import execute, investigate, verify
 from workflow import Investigation
 
 
-async def main():
+async def main(queue="deucalion", executor=execute):
     client = await Client.connect("localhost:17233")
     with ThreadPoolExecutor(8) as pool:
         await Worker(
             client,
-            task_queue="deucalion",
+            task_queue=queue,
             workflows=[Investigation],
-            activities=[investigate, execute, verify],
+            activities=[investigate, executor, verify],
             activity_executor=pool,
         ).run()
 
