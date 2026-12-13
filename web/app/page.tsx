@@ -29,6 +29,11 @@ type Run = {
   cause: string;
   strategy: string;
   evidence: Source[];
+  context?: (Source & {
+    status: "captured" | "empty" | "unavailable";
+    url?: string;
+    series?: Record<string, [number, number][]>;
+  })[];
   reads: number;
   latency_ms: number;
   cost: number | null;
@@ -210,6 +215,59 @@ function EvidenceGraph({
   );
 }
 
+function Observations({ items }: { items: NonNullable<Run["context"]> }) {
+  return (
+    <section className="observations">
+      <h3>
+        <Layers /> Connected sources
+      </h3>
+      <p>
+        Captured during investigation. Only the matching trace and incident
+        request counts can support a payment fix.
+      </p>
+      <div>
+        {items.map((item) => (
+          <article key={item.id}>
+            <div className="row">
+              <strong>{item.title}</strong>
+              <small className={item.status}>{item.status}</small>
+            </div>
+            <p>{item.detail}</p>
+            {item.series &&
+              Object.entries(item.series).map(
+                ([outcome, points]) =>
+                  points.length > 0 && (
+                    <div key={outcome}>
+                      {outcome} · {points[0][1]} →{" "}
+                      {points[points.length - 1][1]}
+                    </div>
+                  ),
+              )}
+            <footer>
+              <small>
+                {new Date(item.at * 1000)
+                  .toISOString()
+                  .slice(0, 19)
+                  .replace("T", " ")}{" "}
+                UTC
+              </small>
+              {item.url && (
+                <a href={item.url} target="_blank" rel="noreferrer">
+                  {item.id === "trace"
+                    ? "Jaeger"
+                    : item.id === "prometheus"
+                      ? "Grafana"
+                      : "GitHub"}{" "}
+                  ↗
+                </a>
+              )}
+            </footer>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
 function Usage({ report }: { report: Run }) {
   const cost =
     report.cost === null
@@ -524,6 +582,7 @@ export default function Page() {
               <div>
                 {r && <EvidenceGraph key={data.id} report={r} open={open} />}
                 <Chart series={data.series} />
+                {r?.context && <Observations items={r.context} />}
                 <section>
                   <h3>
                     <History />

@@ -535,3 +535,49 @@ h3 svg,
     display: block;
   }
 }
+.observations > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 255px), 1fr));
+  gap: 12px;
+}
+.observations article {
+  border: 1px solid #8794a83b;
+  border-radius: 10px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.observations article p {
+  font-size: 13px;
+  margin: 0;
+  line-height: 1.55;
+  color: inherit;
+  opacity: 0.8;
+}
+.observations footer {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: auto;
+  align-items: center;
+}
+.observations a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+.observations .captured {
+  color: #087762;
+}
+.observations .unavailable {
+  color: #bd4322;
+}
+.dark .observations .captured {
+  color: #64dfc1;
+}
+.dark .observations .unavailable {
+  color: #ffad83;
+}

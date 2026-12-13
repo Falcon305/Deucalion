@@ -3,21 +3,33 @@ test.use({ channel: "chrome", baseURL: "http://127.0.0.1:3000" });
 test("inspect, approve, and replay a checkout incident", async ({ page }) => {
   test.setTimeout(150000);
   await page.goto("/");
+  const created = page.waitForResponse("**/api/demo");
   await page.getByText("New simulation").click();
+  await expect(page.getByLabel("Incident history")).toHaveValue(
+    String(await (await created).json()),
+    { timeout: 15000 },
+  );
   await expect(page.getByText("Awaiting approval")).toBeVisible({
     timeout: 30000,
   });
-  await expect(page.getByText("High confidence")).toBeVisible();
-  await page.getByRole("button", { name: /Deployment regression/ }).click();
-  await expect(page.getByText("Contradicts", { exact: true })).toBeVisible();
-  await page
-    .getByRole("button", { name: /Checkout deployment Contradicts/ })
-    .click();
-  await expect(page.getByRole("dialog")).toContainText(
-    "both checkout versions",
-  );
-  await page.getByLabel("Close").click();
-  await page.getByRole("button", { name: /Upstream timeout/ }).click();
+  if (process.env.DEUCALION_CONNECTED === "1") {
+    await expect(page.getByText("Moderate confidence")).toBeVisible();
+    await expect(page.getByRole("link", { name: /Jaeger/ })).toBeVisible();
+    await expect(page.getByText("Checkout deployment")).toHaveCount(0);
+    await expect(page.getByText("Postgres activity")).toBeVisible();
+  } else {
+    await expect(page.getByText("High confidence")).toBeVisible();
+    await page.getByRole("button", { name: /Deployment regression/ }).click();
+    await expect(page.getByText("Contradicts", { exact: true })).toBeVisible();
+    await page
+      .getByRole("button", { name: /Checkout deployment Contradicts/ })
+      .click();
+    await expect(page.getByRole("dialog")).toContainText(
+      "both checkout versions",
+    );
+    await page.getByLabel("Close").click();
+    await page.getByRole("button", { name: /Upstream timeout/ }).click();
+  }
   await page.getByLabel("Toggle color theme").click();
   await expect(page.locator("html")).toHaveClass("dark");
   await page
