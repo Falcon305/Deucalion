@@ -5,6 +5,7 @@
 </p>
 <p align="center">
   <a href="#run-the-demo">Run the demo</a> ·
+  <a href="#private-workspaces">Private workspaces</a> ·
   <a href="#five-minute-walkthrough">Walkthrough</a> ·
   <a href="#run-inspector">Run inspector</a> ·
   <a href="#replay-lab">Replay lab</a> ·
@@ -36,6 +37,46 @@ Open [the dashboard](http://127.0.0.1:3000), select **New simulation**, and use 
 Press Ctrl+C to stop the app processes. Run `docker compose stop` to pause the infrastructure and `./demo.sh` to resume. Removing the Temporal development container discards pending workflows. Postgres keeps incident history in a named volume.
 
 </details>
+
+## Private workspaces
+
+Use this mode for a single-host sandbox with named users. It builds the optimized dashboard and starts a separate Compose project with its own Postgres volume and Temporal development server. All published ports bind to loopback. Stop the demo and its containers first because the ports overlap.
+
+### First setup
+
+Run these commands from the repository root in Bash with OpenSSL, curl and the demo prerequisites installed. Keep both files outside the checkout. The provisioning command prints the new sign-in key once. Save it in a password manager.
+
+```bash
+export DEUCALION_ACCESS_FILE="$HOME/.config/deucalion/members.json"
+export DEUCALION_DB_FILE="$HOME/.config/deucalion/postgres"
+uv run python access.py north alex owner
+(umask 077; set -C; openssl rand -hex 32 > "$DEUCALION_DB_FILE")
+./serve.sh
+```
+
+Open [the dashboard](http://127.0.0.1:3000) and sign in with the key. The browser holds it in memory. Refresh or sign out to clear it. To restart, set the same two environment variables and run `./serve.sh`. Preserve the original database password. To pause, press Ctrl+C and run `docker compose -f compose.private.yaml stop` in the same shell. Use a separate shell without the workspace settings for `./demo.sh`.
+
+### Accounts and access
+
+Each key belongs to one user in one workspace. To add users, keep `DEUCALION_ACCESS_FILE` set and run `uv run python access.py north sam viewer` or `uv run python access.py south lee admin`. A new workspace name creates a separate scope. The name `local` is reserved for the original demo.
+
+| Role | Permissions |
+| --- | --- |
+| Viewer | Read workspace incidents, run history, costs and the shared synthetic replay cases |
+| Responder | Viewer access plus new simulations and simulated trace outages |
+| Admin or owner | Responder access plus rejection and, when enabled, approval |
+| Alerts | Submit deliveries to `POST /api/alerts` with a bearer key only |
+
+A host operator provisions and revokes keys. Admin and owner currently have the same dashboard permissions. Remove a member from the JSON file to revoke the key. To rotate it, remove the member and issue a fresh key. The file stores SHA-256 digests of random keys. Keep the file owner-only and replace it atomically when editing.
+
+**Sandbox writes start disabled.** To enable approvals for `north`, change the top-level `"writes": []` to `"writes": ["north"]` in the access file. The API checks each request. The worker checks membership, role and write permission again before execution. Sign in again to refresh displayed permissions. The global stop file and `ALLOW_SANDBOX_WRITES=0` still take precedence.
+
+### Deployment boundary
+
+- The API uses the authenticated workspace to select rows under a restricted Postgres role. Child records inherit access through the incident. The host, database owner, workers and provisioning files must remain trusted.
+- Private mode uses scripted evidence. Shared telemetry, GitHub credentials, model providers and Slack review stay in the local demo. The stdio evidence tool requires a human `DEUCALION_MCP_KEY` in workspace mode, the same access file and a connection to the workspace database.
+- The private launcher checks file permissions and requires an unauthenticated session request to return HTTP 401 before starting Next.js. CI tests the private build with temporary accounts alongside the local walkthrough and crash drill.
+- Keep this deployment private. Public hosting still needs a selected host, TLS, managed identity and secrets, rate limits, backups, and durable Temporal infrastructure.
 
 ## Five-minute walkthrough
 

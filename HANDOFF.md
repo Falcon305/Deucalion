@@ -1,6 +1,6 @@
 # Deucalion handoff · 13 December 2026
 
-**Resume from Phase 5 on `main`.** The default demo uses fixtures. Set `DEUCALION_CONNECTED=1` to collect telemetry and optionally configure GitHub and Slack as described in the [README](README.md#connected-sandbox).
+**Resume from Phase 6 on `main`.** The default demo uses fixtures. Set `DEUCALION_CONNECTED=1` to collect telemetry and optionally configure GitHub and Slack as described in the [README](README.md#connected-sandbox).
 
 ## Resume locally
 
@@ -13,6 +13,12 @@ git status --short --branch
 Open [the dashboard](http://127.0.0.1:3000) and choose **New simulation**. Leave `DEUCALION_MODEL` unset for the deterministic walkthrough. Select **Deployment regression** to inspect counterevidence, then **Upstream timeout** to check the trace and metric. Use the default sandbox token `local-reviewer` to approve. Expect two consecutive 30-second windows, each with at least 50 requests and under 1% errors. In connected mode, expect moderate confidence, a Jaeger link and no seeded deployment.
 
 For shutdown, press Ctrl+C in the launcher terminal and run `docker compose --profile connected stop`. Keep the Temporal container to preserve workflow history. Postgres data lives in a named volume. A pending approval expires after 15 minutes, including time spent offline.
+
+## Phase 6 private workspaces
+
+Use the [workspace guide](README.md#private-workspaces) to provision accounts and start `./serve.sh`. This mode uses a separate private Compose project and an optimized Next.js build. The dashboard holds the key in memory. Approval requires an owner or admin and explicit enablement for that workspace. The worker rechecks the directory before execution. Tests use temporary credentials only.
+
+Postgres row policies scope request access to incidents, samples, receipts and events. The worker and migrations use a privileged connection. A dedicated CI job tests the private build across two workspaces, while the default job exercises the local demo. Shared connectors and model credentials remain local-only. There is no public endpoint.
 
 ## Phase 5 run inspector
 
@@ -54,8 +60,8 @@ The same five synthetic cases produced 5/5 for evidence rules and 1/5 for the la
 
 ## Next session
 
-1. Plan Phase 6 around authenticated access, workspace isolation, reviewer roles and deployment checks. The current service still assumes a trusted local operator. Keep dashboard and API routes private until those controls are in place.
-2. Evaluate retrieval over permission-scoped runbooks and historical cases with verifiable passage citations. Keep reference material separate from commands and approval decisions.
-3. Verify Slack against a dedicated workspace when credentials and an HTTPS route are available. Only expose the signed endpoint. Multi-tenancy and hosted deployment remain future work.
+1. Select a hosting target and identity provider before any public rollout. Plan TLS, rate limits, backups, managed Temporal and database credentials with separate service privileges.
+2. Evaluate retrieval over workspace-scoped runbooks and historical cases with verifiable passage citations. Keep reference material separate from commands and approval decisions.
+3. Scope connector credentials and model spending per workspace. Verify Slack with a dedicated workspace and an HTTPS route when available.
 
 Follow [AGENTS.md](AGENTS.md) for graph-first discovery and frequent one-sentence commits. See the [README](README.md) for ports, provider configuration and the walkthrough.
