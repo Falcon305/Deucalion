@@ -126,13 +126,15 @@ def investigate(key: int) -> str:
     proposal = None
     state = "Inconclusive"
     if target := proposed_target(report):
+        created = time.time()
         proposal = dict(
+            created=created,
             incident=key,
             version=row["version"],
             target=target,
             expected=True,
             value=False,
-            expires=time.time() + 900,
+            expires=created + 900,
         )
         state = "Review"
     with connect() as db:
@@ -156,6 +158,12 @@ def investigate(key: int) -> str:
     return state
 
 
+def review_time(row):
+    created = row["proposal"].get("created")
+    if created is not None:
+        return created, round(max(0, time.time() - created) * 1000, 3)
+
+
 def decide(key, action, approve, actor):
     with connect() as db:
         row = lock(db, key)
@@ -171,6 +179,7 @@ def decide(key, action, approve, actor):
             key,
             "approval",
             "approved" if approve else "rejected",
+            review_time(row),
             channel="Slack" if actor.startswith("slack:") else "Dashboard",
         )
         decision = dict(action=action, approve=approve, reviewer=actor, at=time.time())
@@ -189,7 +198,7 @@ def execute(key: int) -> str:
         row = lock(db, key)
         if row["state"] == "Review" and row["proposal"]["expires"] <= time.time():
             db.execute("UPDATE incident SET state='Expired' WHERE id=%s", (key,))
-            event(db, key, "approval", "expired")
+            event(db, key, "approval", "expired", review_time(row))
             return "Expired"
         if row["state"] != "Approved":
             return row["state"]

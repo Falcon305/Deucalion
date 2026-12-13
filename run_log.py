@@ -38,6 +38,8 @@ def event(db, key, stage, status, timer=None, **fields):
 
 
 def record(key, stage, status, timer=None, **fields):
+    if isinstance(timer, Timer):
+        timer = (timer.at, timer.elapsed())
     with connect() as db:
         event(db, key, stage, status, timer, **fields)
 

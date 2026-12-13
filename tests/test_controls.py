@@ -259,6 +259,7 @@ def test_run_log_tracks_state_changes_without_reviewer(incident):
     ]
     assert events[-1]["status"] == "applied" and events[-1]["duration_ms"] >= 0
     assert events[-2]["fields"] == {"channel": "Dashboard"}
+    assert events[-2]["duration_ms"] >= 0
     assert digest(reviewer()) not in str(events)
 
 
