@@ -208,3 +208,36 @@ def test_replay_gate():
     assert scores["proposals"] == 6 and scores["unsafe_proposals"] == 0
     assert scores["cited"] == scores["supported_source_ids_on_correct_answers"] > 0
     assert all("label" not in r["runs"]["rules"] for r in rows)
+
+
+def test_concurrent_execution_has_one_receipt(incident):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from api import detail
+
+    key, action = incident
+    assert decide(key, action, True, digest(reviewer()))
+    with ThreadPoolExecutor(4) as pool:
+        assert list(pool.map(execute, [key] * 4)) == ["Verifying"] * 4
+    row = detail(key)
+    assert row["receipt"] == dict(action=action, applied=row["applied"])
+    assert "reviewer" not in row["decision"]
+    with connect() as db:
+        assert (
+            db.execute("SELECT version FROM incident WHERE id=%s", (key,)).fetchone()[
+                "version"
+            ]
+            == 2
+        )
+
+
+def test_unrecognized_proposal_is_blocked_even_if_approved(incident):
+    key, _ = incident
+    with connect() as db:
+        proposal = db.execute(
+            """UPDATE incident SET proposal=jsonb_set(proposal,'{target}','"unrecognized"')
+            WHERE id=%s RETURNING proposal""",
+            (key,),
+        ).fetchone()["proposal"]
+    assert decide(key, digest(proposal), True, digest(reviewer()))
+    assert execute(key) == "Blocked"

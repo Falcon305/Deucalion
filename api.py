@@ -3,6 +3,7 @@ import secrets
 import time
 import uuid
 from contextlib import asynccontextmanager
+from typing import Literal
 
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel
@@ -111,6 +112,10 @@ def detail(key: int):
             for field in ("hypotheses", "confidence", "critic"):
                 report[field] = analysis[field]
         row["action"] = digest(row["proposal"])
+        if row["applied"]:
+            row["receipt"] = db.execute(
+                "SELECT action,applied FROM receipts WHERE incident=%s", (key,)
+            ).fetchone()
         row["series"] = db.execute(
             """SELECT floor((observed-%s)/5)::int AS bucket, sum(total) AS total,sum(errors) AS errors FROM sample WHERE incident=%s GROUP BY bucket ORDER BY bucket""",
             (row["opened"], key),
@@ -135,7 +140,7 @@ def review(key: int, body: Decision, authorization: str = Header("")):
 
 
 @app.get("/api/replay")
-def replay():
+def replay(split: Literal["dev", "challenge", "release", "all"] = "dev"):
     from replay import compare
 
-    return compare()
+    return compare(split=split)
