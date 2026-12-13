@@ -12,6 +12,7 @@ from temporalio.exceptions import WorkflowAlreadyStartedError
 from critic import review as review_evidence
 from operations import decide, digest, reviewer
 from sandbox import connect, initialize
+from slack_review import router
 from workflow import Investigation
 
 
@@ -23,6 +24,7 @@ async def lifespan(app):
 
 
 app = FastAPI(lifespan=lifespan)
+app.include_router(router)
 
 
 class Alert(BaseModel):

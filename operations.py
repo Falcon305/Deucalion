@@ -27,6 +27,14 @@ def reviewer():
     return os.getenv("REVIEWER_TOKEN", "local-reviewer")
 
 
+def slack_authorized(actor):
+    team = os.getenv("SLACK_TEAM_ID", "").strip()
+    users = os.getenv("SLACK_REVIEWERS", "").split(",")
+    return bool(team) and any(
+        actor == f"slack:{team}:{user.strip()}" for user in users if user.strip()
+    )
+
+
 def allowed():
     return (
         os.getenv("ALLOW_SANDBOX_WRITES", "1") == "1"
@@ -128,7 +136,10 @@ def execute(key: int) -> str:
         valid = (
             allowed()
             and d["approve"]
-            and d["reviewer"] == digest(reviewer())
+            and (
+                (reviewer() and d["reviewer"] == digest(reviewer()))
+                or slack_authorized(d["reviewer"])
+            )
             and d["action"] == digest(p)
             and p["incident"] == key
             and p["version"] == row["version"]

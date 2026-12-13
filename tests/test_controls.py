@@ -123,3 +123,54 @@ def test_model_reads_only_selected_sources(monkeypatch):
     assert report["cause"] == "inconclusive"
     assert report["reads"] == 1
     assert "private trace" not in str(client.responses.parse.call_args_list)
+
+
+@pytest.mark.parametrize("mode", ["approve", "reject", "revoked"])
+def test_slack_decision(incident, monkeypatch, mode):
+    import hmac
+    from urllib.parse import urlencode
+
+    from fastapi.testclient import TestClient
+
+    from api import app
+
+    monkeypatch.setenv("SLACK_SIGNING_SECRET", "test-only")
+    monkeypatch.setenv("SLACK_TEAM_ID", "T1")
+    monkeypatch.setenv("SLACK_REVIEWERS", "U2, U1")
+    key, action = incident
+    client = TestClient(app)
+
+    def post(text, team="T1", user="U1", offset=0, tamper=False):
+        body = urlencode(
+            dict(team_id=team, user_id=user, command="/deucalion", text=text)
+        )
+        ts = str(int(time.time()) + offset)
+        signature = hmac.digest(
+            b"test-only", f"v0:{ts}:{body}".encode(), "sha256"
+        ).hex()
+        return client.post(
+            "/api/slack",
+            content=body + ("x" if tamper else ""),
+            headers={
+                "X-Slack-Request-Timestamp": ts,
+                "X-Slack-Signature": "v0=" + signature,
+            },
+        )
+
+    assert post("pending", tamper=True).status_code == 401
+    assert post("pending", offset=-305).status_code == 401
+    assert post("pending", team="T2").status_code == 403
+    assert post("pending", user="U3").status_code == 403
+    assert f"review {key}" in post("pending").json()["text"]
+    preview = post(f"review {key}").json()
+    assert preview["response_type"] == "ephemeral" and action in preview["text"]
+    assert "changed" in post(f"approve {key} invalid").json()["text"]
+    text = f"{'reject' if mode == 'reject' else 'approve'} {key} {action}"
+    assert "recorded" in post(text).json()["text"]
+    assert "already reviewed" in post(text).json()["text"]
+    if mode == "revoked":
+        monkeypatch.setenv("SLACK_REVIEWERS", "U2")
+    assert (
+        execute(key)
+        == {"approve": "Verifying", "reject": "Rejected", "revoked": "Blocked"}[mode]
+    )
