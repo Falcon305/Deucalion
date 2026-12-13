@@ -651,10 +651,16 @@ function Dashboard() {
             </div>
             <div className="columns">
               <div>
-                {r && <EvidenceGraph key={data.id} report={r} open={open} />}
+                {r && (
+                  <EvidenceGraph
+                    key={"graph-" + data.id}
+                    report={r}
+                    open={open}
+                  />
+                )}
                 <Chart series={data.series} />
                 <Knowledge
-                  key={data.id}
+                  key={"knowledge-" + data.id}
                   references={r?.references}
                   withdrawn={r?.withdrawn}
                 />

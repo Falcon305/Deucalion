@@ -2,6 +2,11 @@ import { test, expect } from "@playwright/test";
 test.use({ channel: "chrome", baseURL: "http://127.0.0.1:3000" });
 test("inspect, approve, and replay a checkout incident", async ({ page }) => {
   test.setTimeout(150000);
+  const keyErrors: string[] = [];
+  page.on("console", (message) => {
+    if (message.text().includes("children with the same key"))
+      keyErrors.push(message.text());
+  });
   await page.goto("/");
   const created = page.waitForResponse("**/api/demo");
   await page.getByText("New simulation").click();
@@ -94,11 +99,12 @@ test("inspect, approve, and replay a checkout incident", async ({ page }) => {
   await expect(
     page.getByRole("button", { name: /Investigation retry · attempt 2/ }),
   ).toBeVisible();
-  await page.getByRole("button", { name: /issues/ }).click();
+  await page.getByRole("button", { name: /^\d+ issues$/ }).click();
   await page
     .getByRole("button", { name: /Payment trace unavailable · attempt 2/ })
     .click();
   await expect(page.getByText("Simulated payment trace outage")).toBeVisible();
   await page.getByRole("button", { name: "Incidents" }).click();
   await expect(page.getByText("Approve change")).toHaveCount(0);
+  expect(keyErrors).toEqual([]);
 });
