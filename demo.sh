@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+if [[ -v DEUCALION_ACCESS_FILE ]]; then echo "Use ./serve.sh for workspace mode." >&2; exit 1; fi
 cd "$(dirname "$0")"
 github_token=${DEUCALION_GITHUB_TOKEN:-}
 slack_secret=${SLACK_SIGNING_SECRET:-}

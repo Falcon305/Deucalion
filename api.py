@@ -31,6 +31,13 @@ app = FastAPI(lifespan=lifespan)
 app.include_router(router)
 
 
+@app.middleware("http")
+async def private_responses(request, call_next):
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
 def principal(authorization: str = Header("")):
     token = authorization[7:] if authorization.startswith("Bearer ") else ""
     try:

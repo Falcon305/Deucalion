@@ -90,7 +90,8 @@ def traffic():
         provider.add_span_processor(
             BatchSpanProcessor(exporter, schedule_delay_millis=250)
         )
-    start_http_server(18081)
+    if "DEUCALION_ACCESS_FILE" not in os.environ:
+        start_http_server(18081)
     while True:
         messages = []
         with connect() as db:

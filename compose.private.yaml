@@ -1,0 +1,22 @@
+name: deucalion-private
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres
+    secrets: [postgres]
+    ports: ["127.0.0.1:55432:5432"]
+    volumes: ["database:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 2s
+      retries: 20
+  temporal:
+    image: temporalio/temporal:latest
+    command: server start-dev --ip 0.0.0.0 --db-filename /tmp/deucalion.db
+    ports: ["127.0.0.1:17233:7233"]
+secrets:
+  postgres:
+    file: ${DEUCALION_DB_FILE:?Set DEUCALION_DB_FILE to a private password file}
+volumes:
+  database:
