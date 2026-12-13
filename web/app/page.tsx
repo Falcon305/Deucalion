@@ -1,4 +1,5 @@
 "use client";
+import { AccessGate, useAccess } from "./access";
 import { RunInspector, type RunEvent } from "./inspector";
 import { useState, useEffect } from "react";
 import {
@@ -78,24 +79,6 @@ type Case = {
 const date = (t: number) => new Date(t * 1000).toISOString().slice(11, 19);
 const number = (id: number) => "INC-" + String(id).padStart(4, "0");
 const rate = (b: Bucket) => (b?.total ? (100 * b.errors) / b.total : 0);
-async function api(path: string, body?: object, token = "") {
-  const response = await fetch(
-    "/api/" + path,
-    body
-      ? {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: "Bearer " + token,
-          },
-          body: JSON.stringify(body),
-        }
-      : { cache: "no-store" },
-  );
-  if (!response.ok)
-    throw Error((await response.json()).detail || "Request failed");
-  return response.json();
-}
 type Hypothesis = {
   title: string;
   service: string;
@@ -354,6 +337,7 @@ function Chart({ series }: { series: Bucket[] }) {
   );
 }
 function Replay() {
+  const { api } = useAccess();
   const [all, setCases] = useState<Case[]>([]),
     [split, setSplit] = useState("all"),
     [index, select] = useState(0);
@@ -454,6 +438,14 @@ function Replay() {
   );
 }
 export default function Page() {
+  return (
+    <AccessGate>
+      <Dashboard />
+    </AccessGate>
+  );
+}
+function Dashboard() {
+  const { user, api, signOut } = useAccess();
   const [dark, toggle] = useState(false);
   useEffect(() => {
     toggle(localStorage.getItem("theme") === "dark");
@@ -542,7 +534,7 @@ export default function Page() {
             </button>
           ))}
           <span className="env">
-            <i /> Local sandbox
+            <i /> {user.local ? "Local sandbox" : "Workspace"}
           </span>
           <button
             className="theme"
@@ -557,6 +549,18 @@ export default function Page() {
         </nav>
       </header>
       <main>
+        {!user.local && (
+          <section className="workspaceBar row">
+            <div>
+              <strong>{user.workspace}</strong>
+              <small>
+                {user.name} · {user.role}
+                {user.reviews && !user.writes ? " · Writes disabled" : ""}
+              </small>
+            </div>
+            <button onClick={signOut}>Sign out</button>
+          </section>
+        )}
         <div className="row toolbar">
           <select
             aria-label="Incident history"
@@ -575,14 +579,16 @@ export default function Page() {
               </option>
             ))}
           </select>
-          <button
-            className="primary"
-            disabled={!ready || busy}
-            onClick={() => submit()}
-          >
-            <Plus />
-            New simulation
-          </button>
+          {user.starts && (
+            <button
+              className="primary"
+              disabled={!ready || busy}
+              onClick={() => submit()}
+            >
+              <Plus />
+              New simulation
+            </button>
+          )}
         </div>
         {error && <p role="alert">{error}</p>}
         {tab === "Replay lab" ? (
@@ -594,15 +600,16 @@ export default function Page() {
             state={data.state}
             opened={data.opened}
             reason={r?.critic}
-            busy={busy}
+            busy={busy || !user.starts}
             onSimulate={() => submit(undefined, true)}
           />
         ) : !data ? (
           <section>
             <h1>Checkout sandbox</h1>
             <p>
-              Start a simulation to investigate failed checkout requests and
-              review a payment fault.
+              {user.starts
+                ? "Start a simulation to investigate failed checkout requests and review a payment fault."
+                : "No incidents yet. New investigations will appear here."}
             </p>
           </section>
         ) : (
@@ -755,25 +762,32 @@ export default function Page() {
                       Require less than 1% errors and at least 50 requests in
                       each of two consecutive 30-second windows.
                     </p>
-                    {data.state === "Review" && (
+                    {data.state === "Review" && !user.reviews && (
+                      <p>
+                        Only workspace owners and admins can review this change.
+                      </p>
+                    )}
+                    {data.state === "Review" && user.reviews && (
                       <>
                         <small>
                           Version {data.proposal.version} · Expires{" "}
                           {date(data.proposal.expires)} UTC
                         </small>
-                        <input
-                          type="password"
-                          placeholder="Reviewer token"
-                          aria-label="Reviewer token"
-                          value={token}
-                          onChange={(e) => identify(e.target.value)}
-                        />
+                        {user.local && (
+                          <input
+                            type="password"
+                            placeholder="Reviewer token"
+                            aria-label="Reviewer token"
+                            value={token}
+                            onChange={(e) => identify(e.target.value)}
+                          />
+                        )}
                         <div className="actions">
                           <button disabled={busy} onClick={() => submit(false)}>
                             Reject
                           </button>
                           <button
-                            disabled={busy}
+                            disabled={busy || !user.writes}
                             className="primary"
                             onClick={() => submit(true)}
                           >

@@ -1,3 +1,4 @@
+import { useAccess } from "./access";
 import { useEffect, useState } from "react";
 import { Activity, CircleAlert, Coins, RotateCcw, Timer } from "lucide-react";
 
@@ -58,15 +59,12 @@ const duration = (ms: number | null) =>
         : Number(ms.toFixed(2)) + " ms";
 
 function Costs({ refresh }: { refresh: number }) {
+  const { api } = useAccess();
   const [groups, set] = useState<Spend[]>();
   const [failed, fail] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/costs", { signal: controller.signal, cache: "no-store" })
-      .then((res) => {
-        if (!res.ok) throw Error();
-        return res.json();
-      })
+    api("costs", undefined, undefined, controller.signal)
       .then((rows) => {
         set(rows);
         fail(false);
@@ -75,7 +73,7 @@ function Costs({ refresh }: { refresh: number }) {
         if (!controller.signal.aborted) fail(true);
       });
     return () => controller.abort();
-  }, [refresh]);
+  }, [refresh, api]);
   return (
     <section className="costs">
       <h3>

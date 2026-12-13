@@ -765,3 +765,47 @@ h3 svg,
     margin-left: 0;
   }
 }
+.accessGate {
+  min-height: 90vh;
+  display: grid;
+  place-items: center;
+}
+.accessGate section {
+  max-width: 410px;
+  padding: 32px;
+}
+.accessGate h1 {
+  margin-top: 32px;
+  font-size: 26px;
+}
+.accessGate form {
+  display: grid;
+  gap: 12px;
+  margin-top: 26px;
+}
+.accessGate input {
+  width: 100%;
+  margin: 0;
+}
+.accessGate button {
+  justify-content: center;
+}
+.workspaceBar {
+  margin: 24px 0 0;
+  padding: 14px 20px;
+}
+.workspaceBar div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.workspaceBar strong {
+  font-size: 17px;
+  letter-spacing: -0.3px;
+}
+.workspaceBar small {
+  display: block;
+  margin-top: 4px;
+}
+.workspaceBar button {
+  flex-shrink: 0;
+}
