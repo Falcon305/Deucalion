@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from critic import review
+from critic import both_versions, review
 from inference import Inference
 
 Cause = Literal[
@@ -94,7 +94,7 @@ def diagnose(evidence, strategy="rules", timeout=85, session=None):
                     summary=summary,
                     support=["metric", "trace"],
                     contradiction=["change"]
-                    if "change" in sources and cause != "deploy"
+                    if both_versions(sources.get("change", "")) and cause != "deploy"
                     else [],
                 )
                 break

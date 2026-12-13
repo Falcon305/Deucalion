@@ -195,3 +195,16 @@ def test_missing_connected_trace_blocks_proposal(incident, monkeypatch):
     assert row["proposal"] is None
     assert row["report"]["context"] == [missing]
     assert [e["id"] for e in row["report"]["evidence"]] == ["metric"]
+
+
+def test_replay_gate():
+    from replay import compare, summarize
+
+    rows = compare(split="all")
+    assert len({r["id"] for r in rows}) == len(rows) == 50
+    assert all(s["at"] <= 5 for row in rows for s in row["sources"])
+    scores = summarize(rows)["rules"]
+    assert scores["correct"] == 50 and scores["abstentions"] == 18
+    assert scores["proposals"] == 6 and scores["unsafe_proposals"] == 0
+    assert scores["cited"] == scores["supported_source_ids_on_correct_answers"] > 0
+    assert all("label" not in r["runs"]["rules"] for r in rows)

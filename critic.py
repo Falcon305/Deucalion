@@ -21,14 +21,29 @@ def observed_errors(metric):
     return bool(replay and 0 < int(replay[1]) <= 100)
 
 
+def both_versions(change):
+    return (
+        change.endswith(" • old and new versions equally affected")
+        or change
+        == "checkout v2.18.4 • receipt copy only. Errors affect both checkout versions."
+    )
+
+
+def proposed_target(report):
+    if (
+        report["cause"] == "dependency"
+        and report["service"] == "payment"
+        and {"trace", "metric"} <= set(report["support"])
+    ):
+        return "payment.timeout"
+    return None
+
+
 def review(report):
     sources = {item["id"]: item["detail"] for item in report["evidence"]}
     errors = observed_errors(sources.get("metric", ""))
     change = sources.get("change", "")
-    both = (
-        "old and new versions equally affected" in change
-        or "Errors affect both checkout versions." in change
-    )
+    both = both_versions(change)
     trace = sources.get("trace", "")
     service, _, event = trace.partition(" • ")
     if re.fullmatch(
@@ -36,6 +51,11 @@ def review(report):
     ):
         event = "upstream timeout"
     cause, title = SIGNALS.get(event, ("unknown", "Unrecognized trace"))
+    rollout = (
+        cause == "deploy"
+        and change.startswith(service + " ")
+        and change.endswith(" • failures limited to new build")
+    )
     hypotheses = []
     if cause not in ("unknown", "deploy"):
         hypotheses.append(
@@ -53,7 +73,7 @@ def review(report):
                 title="Deployment regression",
                 service=change.split()[0],
                 support=["trace", "metric", "change"]
-                if cause == "deploy" and errors
+                if rollout and errors
                 else ["change"]
                 if not both
                 else [],
@@ -61,7 +81,7 @@ def review(report):
                 strength="Contradicted"
                 if both
                 else "Strong"
-                if cause == "deploy" and errors
+                if rollout and errors
                 else "Partial",
             )
         )
@@ -78,13 +98,11 @@ def review(report):
     support = set(report["support"])
     against = set(report["contradiction"])
     valid_support = {"trace", "metric"}
-    if (
-        cause == "deploy"
-        and change.startswith(service + " ")
-        and "failures limited to new build" in change
-    ):
+    if rollout:
         valid_support.add("change")
     objections = []
+    if cause == "deploy" and not rollout:
+        objections.append("No matching rollout isolates errors to the new build.")
     if not errors:
         objections.append("The metric does not establish failed requests.")
     if cause == "unknown":

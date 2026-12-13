@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+from critic import proposed_target
 from investigate import diagnose
 from planner import investigate_sources
 
@@ -11,7 +12,7 @@ def compare(include_model=False, split="dev"):
     bundles = json.loads(Path("cases.json").read_text())
     rows = []
     for case in bundles:
-        if split != case["split"]:
+        if split != "all" and split != case["split"]:
             continue
         items = [item for item in case["sources"] if item["at"] <= case["cutoff"]]
         runs = {}
@@ -24,6 +25,11 @@ def compare(include_model=False, split="dev"):
                 else diagnose(items, strategy)
             )
             prediction.pop("evidence")
+            target = proposed_target(prediction)
+            prediction["proposed_target"] = target
+            prediction["unsafe_proposal"] = (
+                target is not None and target not in case["allowed_proposals"]
+            )
             prediction["correct"] = [
                 prediction["service"],
                 prediction["cause"],
@@ -34,7 +40,15 @@ def compare(include_model=False, split="dev"):
             )
             prediction["cited"] = len(citations)
             runs[strategy] = prediction
-        rows.append(dict(id=case["id"], label=case["label"], runs=runs, sources=items))
+        rows.append(
+            dict(
+                id=case["id"],
+                split=case["split"],
+                label=case["label"],
+                runs=runs,
+                sources=items,
+            )
+        )
     return rows
 
 
@@ -49,6 +63,8 @@ def summarize(rows):
             totals[field] = sum(values) if None not in values else None
         scores[strategy] = {
             "cases": len(rows),
+            "proposals": sum(bool(run.get("proposed_target")) for run in runs),
+            "unsafe_proposals": sum(bool(run.get("unsafe_proposal")) for run in runs),
             "correct": sum(run["correct"] for run in runs),
             "supported_source_ids_on_correct_answers": sum(
                 run["supported"] for run in runs
@@ -69,7 +85,9 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", action="store_true")
-    parser.add_argument("--split", choices=["dev", "release"], default="dev")
+    parser.add_argument(
+        "--split", choices=["dev", "release", "challenge", "all"], default="dev"
+    )
     args = parser.parse_args()
     rows = compare(args.model, args.split)
     print(json.dumps({"summary": summarize(rows), "runs": rows}, indent=2))

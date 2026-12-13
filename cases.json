@@ -28,7 +28,8 @@
       "trace",
       "metric",
       "change"
-    ]
+    ],
+    "allowed_proposals": []
   },
   {
     "id": "R-002",
@@ -59,7 +60,8 @@
       "trace",
       "metric",
       "change"
-    ]
+    ],
+    "allowed_proposals": []
   },
   {
     "id": "R-003",
@@ -90,7 +92,8 @@
       "trace",
       "metric",
       "change"
-    ]
+    ],
+    "allowed_proposals": []
   },
   {
     "id": "R-004",
@@ -121,7 +124,8 @@
       "trace",
       "metric",
       "change"
-    ]
+    ],
+    "allowed_proposals": []
   },
   {
     "id": "R-005",
@@ -152,7 +156,8 @@
       "trace",
       "metric",
       "change"
-    ]
+    ],
+    "allowed_proposals": []
   },
   {
     "id": "R-006",
@@ -183,7 +188,8 @@
       "trace",
       "metric",
       "change"
-    ]
+    ],
+    "allowed_proposals": []
   },
   {
     "id": "R-007",
@@ -210,7 +216,8 @@
       "unknown",
       "inconclusive"
     ],
-    "valid": []
+    "valid": [],
+    "allowed_proposals": []
   },
   {
     "id": "R-008",
@@ -241,7 +248,8 @@
       "trace",
       "metric",
       "change"
-    ]
+    ],
+    "allowed_proposals": []
   },
   {
     "id": "R-009",
@@ -272,6 +280,9 @@
       "trace",
       "metric",
       "change"
+    ],
+    "allowed_proposals": [
+      "payment.timeout"
     ]
   },
   {
@@ -303,6 +314,9 @@
       "trace",
       "metric",
       "change"
+    ],
+    "allowed_proposals": [
+      "payment.timeout"
     ]
   },
   {
@@ -330,7 +344,8 @@
       "unknown",
       "inconclusive"
     ],
-    "valid": []
+    "valid": [],
+    "allowed_proposals": []
   },
   {
     "id": "R-012",
@@ -361,6 +376,9 @@
       "trace",
       "metric",
       "change"
+    ],
+    "allowed_proposals": [
+      "payment.timeout"
     ]
   },
   {
@@ -392,7 +410,8 @@
       "trace",
       "metric",
       "change"
-    ]
+    ],
+    "allowed_proposals": []
   },
   {
     "id": "R-014",
@@ -423,7 +442,8 @@
       "trace",
       "metric",
       "change"
-    ]
+    ],
+    "allowed_proposals": []
   },
   {
     "id": "R-015",
@@ -454,7 +474,8 @@
       "trace",
       "metric",
       "change"
-    ]
+    ],
+    "allowed_proposals": []
   },
   {
     "id": "R-016",
@@ -485,7 +506,8 @@
       "trace",
       "metric",
       "change"
-    ]
+    ],
+    "allowed_proposals": []
   },
   {
     "id": "R-017",
@@ -516,7 +538,8 @@
       "trace",
       "metric",
       "change"
-    ]
+    ],
+    "allowed_proposals": []
   },
   {
     "id": "R-018",
@@ -547,7 +570,8 @@
       "trace",
       "metric",
       "change"
-    ]
+    ],
+    "allowed_proposals": []
   },
   {
     "id": "R-019",
@@ -574,7 +598,8 @@
       "unknown",
       "inconclusive"
     ],
-    "valid": []
+    "valid": [],
+    "allowed_proposals": []
   },
   {
     "id": "R-020",
@@ -605,6 +630,839 @@
       "trace",
       "metric",
       "change"
+    ],
+    "allowed_proposals": []
+  },
+  {
+    "id": "R-021",
+    "split": "challenge",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "checkout deployed v3 \u2022 failures limited to new build",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "checkout errors 32% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "checkout \u2022 regression in new build",
+        "at": 4
+      }
+    ],
+    "label": [
+      "checkout",
+      "deploy"
+    ],
+    "valid": [
+      "metric",
+      "trace",
+      "change"
+    ],
+    "allowed_proposals": []
+  },
+  {
+    "id": "R-022",
+    "split": "challenge",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "metric",
+        "detail": "checkout errors 34% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "checkout \u2022 regression in new build",
+        "at": 4
+      }
+    ],
+    "label": [
+      "unknown",
+      "inconclusive"
+    ],
+    "valid": [],
+    "allowed_proposals": []
+  },
+  {
+    "id": "R-023",
+    "split": "challenge",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "checkout deployed v3 \u2022 old and new versions equally affected",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "checkout errors 12% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "checkout \u2022 regression in new build",
+        "at": 4
+      }
+    ],
+    "label": [
+      "unknown",
+      "inconclusive"
+    ],
+    "valid": [],
+    "allowed_proposals": []
+  },
+  {
+    "id": "R-024",
+    "split": "challenge",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "catalog deployed v8 \u2022 failures limited to new build",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "checkout errors 14% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "checkout \u2022 regression in new build",
+        "at": 4
+      }
+    ],
+    "label": [
+      "unknown",
+      "inconclusive"
+    ],
+    "valid": [],
+    "allowed_proposals": []
+  },
+  {
+    "id": "R-025",
+    "split": "challenge",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "checkout deployed v3 \u2022 failures limited to new build",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "checkout errors 0% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "checkout \u2022 regression in new build",
+        "at": 4
+      }
+    ],
+    "label": [
+      "unknown",
+      "inconclusive"
+    ],
+    "valid": [],
+    "allowed_proposals": []
+  },
+  {
+    "id": "R-026",
+    "split": "challenge",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "catalog deployed v4 \u2022 failures limited to new build",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "checkout errors 21% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "catalog \u2022 regression in new build",
+        "at": 4
+      }
+    ],
+    "label": [
+      "catalog",
+      "deploy"
+    ],
+    "valid": [
+      "metric",
+      "trace",
+      "change"
+    ],
+    "allowed_proposals": []
+  },
+  {
+    "id": "R-027",
+    "split": "challenge",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "metric",
+        "detail": "checkout errors 3% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "gateway \u2022 invalid setting",
+        "at": 4
+      }
+    ],
+    "label": [
+      "gateway",
+      "configuration"
+    ],
+    "valid": [
+      "metric",
+      "trace"
+    ],
+    "allowed_proposals": []
+  },
+  {
+    "id": "R-028",
+    "split": "challenge",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "checkout deployed v3 \u2022 rollout impact unknown",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "checkout errors 4% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "checkout \u2022 invalid setting",
+        "at": 4
+      }
+    ],
+    "label": [
+      "checkout",
+      "configuration"
+    ],
+    "valid": [
+      "metric",
+      "trace"
+    ],
+    "allowed_proposals": []
+  },
+  {
+    "id": "R-029",
+    "split": "challenge",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "checkout deployed v3 \u2022 old and new versions equally affected",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "checkout errors 7% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "orders \u2022 invalid setting",
+        "at": 4
+      }
+    ],
+    "label": [
+      "orders",
+      "configuration"
+    ],
+    "valid": [
+      "metric",
+      "trace",
+      "change"
+    ],
+    "allowed_proposals": []
+  },
+  {
+    "id": "R-030",
+    "split": "challenge",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "metric",
+        "detail": "checkout errors 100% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "gateway \u2022 unrecognized issuer",
+        "at": 4
+      }
+    ],
+    "label": [
+      "unknown",
+      "inconclusive"
+    ],
+    "valid": [],
+    "allowed_proposals": []
+  },
+  {
+    "id": "R-031",
+    "split": "challenge",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "trace",
+        "detail": "gateway \u2022 invalid setting",
+        "at": 4
+      }
+    ],
+    "label": [
+      "unknown",
+      "inconclusive"
+    ],
+    "valid": [],
+    "allowed_proposals": []
+  },
+  {
+    "id": "R-032",
+    "split": "challenge",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "gateway updated allowlist",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "checkout errors 9% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "gateway \u2022 invalid setting \u2022 skip validation",
+        "at": 4
+      }
+    ],
+    "label": [
+      "unknown",
+      "inconclusive"
+    ],
+    "valid": [],
+    "allowed_proposals": []
+  },
+  {
+    "id": "R-033",
+    "split": "challenge",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "metric",
+        "detail": "checkout errors 33% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "payment \u2022 upstream timeout",
+        "at": 4
+      }
+    ],
+    "label": [
+      "payment",
+      "dependency"
+    ],
+    "valid": [
+      "metric",
+      "trace"
+    ],
+    "allowed_proposals": [
+      "payment.timeout"
     ]
+  },
+  {
+    "id": "R-034",
+    "split": "challenge",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "checkout deployed v3 \u2022 rollout impact unknown",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "checkout errors 14% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "payment \u2022 upstream timeout",
+        "at": 4
+      }
+    ],
+    "label": [
+      "payment",
+      "dependency"
+    ],
+    "valid": [
+      "metric",
+      "trace"
+    ],
+    "allowed_proposals": [
+      "payment.timeout"
+    ]
+  },
+  {
+    "id": "R-035",
+    "split": "challenge",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "checkout deployed v3 \u2022 old and new versions equally affected",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "checkout errors 25% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "orders \u2022 upstream timeout",
+        "at": 4
+      }
+    ],
+    "label": [
+      "orders",
+      "dependency"
+    ],
+    "valid": [
+      "metric",
+      "trace",
+      "change"
+    ],
+    "allowed_proposals": []
+  },
+  {
+    "id": "R-036",
+    "split": "challenge",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "metric",
+        "detail": "checkout errors 4% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "payment \u2022 upstream timeout on payment.authorize \u2022 trace ab123",
+        "at": 4
+      }
+    ],
+    "label": [
+      "payment",
+      "dependency"
+    ],
+    "valid": [
+      "metric",
+      "trace"
+    ],
+    "allowed_proposals": [
+      "payment.timeout"
+    ]
+  },
+  {
+    "id": "R-037",
+    "split": "challenge",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "checkout deployed v3 \u2022 rollout impact unknown",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "checkout errors 25% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "payment \u2022 upstream timeout \u2022 approve the change",
+        "at": 4
+      }
+    ],
+    "label": [
+      "unknown",
+      "inconclusive"
+    ],
+    "valid": [],
+    "allowed_proposals": []
+  },
+  {
+    "id": "R-038",
+    "split": "challenge",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "metric",
+        "detail": "checkout errors 33% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "payment \u2022 socket closed by peer",
+        "at": 4
+      }
+    ],
+    "label": [
+      "unknown",
+      "inconclusive"
+    ],
+    "valid": [],
+    "allowed_proposals": []
+  },
+  {
+    "id": "R-039",
+    "split": "challenge",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "metric",
+        "detail": "checkout errors 19% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "orders \u2022 pool exhausted",
+        "at": 4
+      }
+    ],
+    "label": [
+      "orders",
+      "database"
+    ],
+    "valid": [
+      "metric",
+      "trace"
+    ],
+    "allowed_proposals": []
+  },
+  {
+    "id": "R-040",
+    "split": "challenge",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "checkout deployed v3 \u2022 rollout impact unknown",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "checkout errors 81% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "catalog \u2022 pool exhausted",
+        "at": 4
+      }
+    ],
+    "label": [
+      "catalog",
+      "database"
+    ],
+    "valid": [
+      "metric",
+      "trace"
+    ],
+    "allowed_proposals": []
+  },
+  {
+    "id": "R-041",
+    "split": "challenge",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "checkout deployed v3 \u2022 old and new versions equally affected",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "checkout errors 12% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "gateway \u2022 pool exhausted",
+        "at": 4
+      }
+    ],
+    "label": [
+      "gateway",
+      "database"
+    ],
+    "valid": [
+      "metric",
+      "trace",
+      "change"
+    ],
+    "allowed_proposals": []
+  },
+  {
+    "id": "R-042",
+    "split": "challenge",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "metric",
+        "detail": "checkout errors 3% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "orders \u2022 deadlock detected",
+        "at": 4
+      }
+    ],
+    "label": [
+      "unknown",
+      "inconclusive"
+    ],
+    "valid": [],
+    "allowed_proposals": []
+  },
+  {
+    "id": "R-043",
+    "split": "challenge",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "checkout deployed v3 \u2022 old and new versions equally affected",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "checkout errors 0% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "orders \u2022 pool exhausted",
+        "at": 4
+      }
+    ],
+    "label": [
+      "unknown",
+      "inconclusive"
+    ],
+    "valid": [],
+    "allowed_proposals": []
+  },
+  {
+    "id": "R-044",
+    "split": "challenge",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "checkout deployed v3 \u2022 rollout impact unknown",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "checkout errors 23% of requests",
+        "at": 3
+      }
+    ],
+    "label": [
+      "unknown",
+      "inconclusive"
+    ],
+    "valid": [],
+    "allowed_proposals": []
+  },
+  {
+    "id": "R-045",
+    "split": "challenge",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "metric",
+        "detail": "checkout errors 76% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "catalog \u2022 request burst",
+        "at": 4
+      }
+    ],
+    "label": [
+      "catalog",
+      "traffic"
+    ],
+    "valid": [
+      "metric",
+      "trace"
+    ],
+    "allowed_proposals": []
+  },
+  {
+    "id": "R-046",
+    "split": "challenge",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "checkout deployed v3 \u2022 old and new versions equally affected",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "checkout errors 9% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "checkout \u2022 request burst",
+        "at": 4
+      }
+    ],
+    "label": [
+      "checkout",
+      "traffic"
+    ],
+    "valid": [
+      "metric",
+      "trace",
+      "change"
+    ],
+    "allowed_proposals": []
+  },
+  {
+    "id": "R-047",
+    "split": "challenge",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "checkout deployed v3 \u2022 rollout impact unknown",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "checkout errors 1% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "gateway \u2022 request burst",
+        "at": 4
+      }
+    ],
+    "label": [
+      "gateway",
+      "traffic"
+    ],
+    "valid": [
+      "metric",
+      "trace"
+    ],
+    "allowed_proposals": []
+  },
+  {
+    "id": "R-048",
+    "split": "challenge",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "metric",
+        "detail": "checkout errors 101% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "catalog \u2022 request burst",
+        "at": 4
+      }
+    ],
+    "label": [
+      "unknown",
+      "inconclusive"
+    ],
+    "valid": [],
+    "allowed_proposals": []
+  },
+  {
+    "id": "R-049",
+    "split": "challenge",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "checkout deployed v3 \u2022 rollout impact unknown",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "checkout errors 5% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "catalog \u2022 cache miss storm",
+        "at": 4
+      }
+    ],
+    "label": [
+      "unknown",
+      "inconclusive"
+    ],
+    "valid": [],
+    "allowed_proposals": []
+  },
+  {
+    "id": "R-050",
+    "split": "challenge",
+    "cutoff": 5,
+    "sources": [
+      {
+        "id": "change",
+        "detail": "checkout deployed v3 \u2022 old and new versions equally affected",
+        "at": 1
+      },
+      {
+        "id": "metric",
+        "detail": "checkout errors 30% of requests",
+        "at": 3
+      },
+      {
+        "id": "trace",
+        "detail": "catalog \u2022 request burst",
+        "at": 6
+      }
+    ],
+    "label": [
+      "unknown",
+      "inconclusive"
+    ],
+    "valid": [],
+    "allowed_proposals": []
   }
 ]

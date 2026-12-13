@@ -7,6 +7,7 @@ from pathlib import Path
 from psycopg.types.json import Jsonb
 from temporalio import activity
 
+from critic import proposed_target
 from investigate import diagnose, snapshot
 from planner import investigate_sources
 from sandbox import connect
@@ -78,16 +79,11 @@ def investigate(key: int) -> str:
         report["context"] = context
     proposal = None
     state = "Inconclusive"
-    if (
-        report["cause"] == "dependency"
-        and report["service"] == "payment"
-        and "trace" in report["support"]
-        and "metric" in report["support"]
-    ):
+    if target := proposed_target(report):
         proposal = dict(
             incident=key,
             version=row["version"],
-            target="payment.timeout",
+            target=target,
             expected=True,
             value=False,
             expires=time.time() + 900,
@@ -141,6 +137,9 @@ def execute(key: int) -> str:
                 or slack_authorized(d["reviewer"])
             )
             and d["action"] == digest(p)
+            and p["target"] == "payment.timeout"
+            and p["expected"] is True
+            and p["value"] is False
             and p["incident"] == key
             and p["version"] == row["version"]
             and row["fault"]
