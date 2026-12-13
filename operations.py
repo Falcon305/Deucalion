@@ -8,6 +8,7 @@ from psycopg.types.json import Jsonb
 from temporalio import activity
 
 from critic import proposed_target
+from inference import Inference
 from investigate import diagnose, snapshot
 from planner import investigate_sources
 from run_log import Timer, attempt, event, observed, record
@@ -97,21 +98,29 @@ def investigate(key: int) -> str:
             for item in context
             if item["id"] == "trace" and item["status"] == "captured"
         )
+
+    def log_call(at, provider, call):
+        fields = call.copy()
+        status = fields.pop("status")
+        elapsed = fields.pop("latency_ms")
+        record(key, "model", status, (at, elapsed), provider=provider, **fields)
+
     analysis = Timer()
-    try:
-        report = (
-            investigate_sources(evidence)
-            if os.getenv("DEUCALION_MODEL")
-            else diagnose(evidence)
-        )
-    except Exception as exc:
-        report = diagnose([])
-        report.update(
-            summary=f"Model unavailable ({type(exc).__name__}). Review source evidence.",
-            evidence=evidence,
-            strategy="model",
-            cost=None,
-        )
+    if os.getenv("DEUCALION_MODEL"):
+        session = Inference(observer=log_call)
+        try:
+            report = investigate_sources(evidence, session)
+        except Exception as exc:
+            report = diagnose([])
+            report.update(
+                session.usage(),
+                summary=f"Model unavailable ({type(exc).__name__}). Review source evidence.",
+                evidence=evidence,
+                strategy="model",
+                latency_ms=analysis.elapsed(),
+            )
+    else:
+        report = diagnose(evidence)
     if connected:
         report["context"] = context
     proposal = None

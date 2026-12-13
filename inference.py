@@ -9,7 +9,8 @@ from openai import OpenAI
 
 
 class Inference:
-    def __init__(self, timeout=100):
+    def __init__(self, timeout=100, observer=None):
+        self.observer = observer
         self.provider = os.getenv("DEUCALION_PROVIDER", "openai")
         self.model = os.environ["DEUCALION_MODEL"]
         self.deadline = time.monotonic() + timeout
@@ -19,8 +20,36 @@ class Inference:
         model = self.model
         if phase == "triage":
             model = os.getenv("DEUCALION_TRIAGE_MODEL") or self.model
+        started = time.time()
         start = time.monotonic()
-        timeout = self.deadline - start
+        call = dict(
+            phase=phase, model=model, input_tokens=None, output_tokens=None, cost=None
+        )
+        try:
+            result = self._request(
+                model, instructions, data, schema, self.deadline - start, call
+            )
+            if time.monotonic() > self.deadline:
+                raise TimeoutError("Investigation budget exhausted")
+            call["status"] = "completed" if result is not None else "empty"
+            if phase == "triage" and getattr(result, "source", None) in (
+                "metric",
+                "trace",
+                "change",
+                "finish",
+            ):
+                call["selection"] = result.source
+            return result
+        except Exception as exc:
+            call.update(status="failed", error=type(exc).__name__)
+            raise
+        finally:
+            call["latency_ms"] = round(1000 * (time.monotonic() - start), 3)
+            self.calls.append(call)
+            if self.observer:
+                self.observer(started, self.provider, call)
+
+    def _request(self, model, instructions, data, schema, timeout, call):
         if timeout <= 0:
             raise TimeoutError("Investigation budget exhausted")
         content = json.dumps(data)
@@ -41,9 +70,11 @@ class Inference:
             )
             response.raise_for_status()
             payload = response.json()
-            incoming = payload.get("prompt_eval_count", 0)
-            outgoing = payload.get("eval_count", 0)
-            cost = 0
+            call.update(
+                input_tokens=payload.get("prompt_eval_count"),
+                output_tokens=payload.get("eval_count"),
+                cost=0,
+            )
             result = schema.model_validate_json(payload["message"]["content"])
         elif self.provider == "openai":
             response = OpenAI(timeout=timeout, max_retries=0).responses.parse(
@@ -61,23 +92,13 @@ class Inference:
                 os.getenv(prefix + name + "_PER_MILLION")
                 for name in ("INPUT", "OUTPUT")
             ]
-            cost = None
+            call.update(input_tokens=incoming, output_tokens=outgoing)
             if response.usage and all(rates):
-                cost = (incoming * float(rates[0]) + outgoing * float(rates[1])) / 1e6
+                call["cost"] = (
+                    incoming * float(rates[0]) + outgoing * float(rates[1])
+                ) / 1e6
         else:
             raise ValueError("Unknown DEUCALION_PROVIDER")
-        self.calls.append(
-            dict(
-                phase=phase,
-                model=model,
-                input_tokens=incoming,
-                output_tokens=outgoing,
-                cost=cost,
-                latency_ms=round(1000 * (time.monotonic() - start), 1),
-            )
-        )
-        if time.monotonic() > self.deadline:
-            raise TimeoutError("Investigation budget exhausted")
         return result
 
     def usage(self):

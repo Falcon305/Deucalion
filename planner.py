@@ -9,10 +9,10 @@ from inference import Inference
 from investigate import diagnose
 
 
-def investigate_sources(evidence):
+def investigate_sources(evidence, session=None):
     available = {item["id"]: item for item in evidence}
     selected = []
-    session = Inference()
+    session = session or Inference()
     started = time.monotonic()
     for _ in range(6):
         if not available:

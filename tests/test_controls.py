@@ -260,3 +260,44 @@ def test_run_log_tracks_state_changes_without_reviewer(incident):
     assert events[-1]["status"] == "applied" and events[-1]["duration_ms"] >= 0
     assert events[-2]["fields"] == {"channel": "Dashboard"}
     assert digest(reviewer()) not in str(events)
+
+
+def test_model_failure_preserves_usage_and_hides_payload(incident, monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+
+    import inference
+    from api import costs, detail
+
+    key, _ = incident
+    name = str(uuid.uuid4())
+    monkeypatch.setenv("DEUCALION_MODEL", name)
+    monkeypatch.delenv("DEUCALION_TRIAGE_MODEL", raising=False)
+    monkeypatch.setenv("DEUCALION_PROVIDER", "openai")
+    monkeypatch.setenv("INPUT_PER_MILLION", "1")
+    monkeypatch.setenv("OUTPUT_PER_MILLION", "2")
+    client = MagicMock()
+    monkeypatch.setattr(inference, "OpenAI", lambda **kwargs: client)
+    client.responses.parse.side_effect = [
+        SimpleNamespace(
+            output_parsed=SimpleNamespace(source="metric"),
+            usage=SimpleNamespace(input_tokens=100, output_tokens=10),
+        ),
+        TimeoutError("private response"),
+    ]
+    with connect() as db:
+        db.execute(
+            "UPDATE incident SET report=NULL,proposal=NULL,started=true WHERE id=%s",
+            (key,),
+        )
+    assert investigate(key) == "Inconclusive"
+    row = detail(key)
+    assert "private response" not in str(row)
+    assert row["report"]["cost"] is None
+    calls = [e for e in row["events"] if e["stage"] == "model"]
+    assert [c["status"] for c in calls] == ["completed", "failed"]
+    assert calls[0]["fields"]["selection"] == "metric"
+    assert calls[1]["fields"]["error"] == "TimeoutError"
+    total = next(r for r in costs() if r["model"] == name)
+    assert total["calls"] == 2 and total["failures"] == total["unpriced"] == 1
+    assert total["known_usd"] == pytest.approx(0.00012)

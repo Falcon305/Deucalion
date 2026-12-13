@@ -156,3 +156,19 @@ def replay(split: Literal["dev", "challenge", "release", "all"] = "dev"):
     from replay import compare
 
     return compare(split=split)
+
+
+@app.get("/api/costs")
+def costs():
+    with connect() as db:
+        rows = db.execute("""WITH recent AS (
+            SELECT id FROM incident WHERE started ORDER BY id DESC LIMIT 50
+        )
+        SELECT fields->>'provider' AS provider, fields->>'model' AS model,
+            count(*) AS calls, count(*) FILTER (WHERE status='failed') AS failures,
+            count(*) FILTER (WHERE fields->>'cost' IS NULL) AS unpriced,
+            sum((fields->>'cost')::float8) AS known_usd,
+            avg(duration_ms) AS mean_ms
+        FROM run_event JOIN recent ON recent.id=run_event.incident
+        WHERE stage='model' GROUP BY 1,2 ORDER BY calls DESC,provider,model""").fetchall()
+    return rows
