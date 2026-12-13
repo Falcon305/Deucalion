@@ -47,6 +47,16 @@ test("inspect, approve, and replay a checkout incident", async ({ page }) => {
   await page.getByText("Execution receipt").click();
   await expect(page.getByText("Action SHA-256")).toBeVisible();
   await page.getByText("Postmortem draft").click();
+  await page.getByRole("button", { name: "Run inspector" }).click();
+  await expect(
+    page.getByRole("button", { name: /Apply change applied/ }),
+  ).toHaveCount(1);
+  await expect(
+    page.getByRole("button", { name: /Recovery check Verified/ }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Model costs" }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Replay lab" }).click();
   await expect(page.getByText("Evidence rules")).toBeVisible();
   await expect(page.getByText("50/50 correct")).toBeVisible();
@@ -54,4 +64,19 @@ test("inspect, approve, and replay a checkout incident", async ({ page }) => {
   await expect(page.getByText("30/30 correct")).toBeVisible();
   await page.getByLabel("Case", { exact: true }).selectOption({ index: 29 });
   await expect(page.getByText("catalog • request burst")).toHaveCount(0);
+  await page.getByRole("button", { name: "Run inspector" }).click();
+  await page.getByRole("button", { name: "Simulate trace outage" }).click();
+  await expect(
+    page.getByRole("button", { name: /Diagnosis Inconclusive/ }),
+  ).toBeVisible({ timeout: 30000 });
+  await expect(
+    page.getByRole("button", { name: /Investigation retry · attempt 2/ }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /issues/ }).click();
+  await page
+    .getByRole("button", { name: /Payment trace unavailable · attempt 2/ })
+    .click();
+  await expect(page.getByText("Simulated payment trace outage")).toBeVisible();
+  await page.getByRole("button", { name: "Incidents" }).click();
+  await expect(page.getByText("Approve change")).toHaveCount(0);
 });

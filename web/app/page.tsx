@@ -1,4 +1,5 @@
 "use client";
+import { RunInspector, type RunEvent } from "./inspector";
 import { useState, useEffect } from "react";
 import {
   Activity,
@@ -57,6 +58,7 @@ type Run = {
   }[];
 };
 type Incident = Summary & {
+  events: RunEvent[];
   series: Bucket[];
   report?: Run;
   action: string;
@@ -492,15 +494,19 @@ export default function Page() {
       clearInterval(timer);
     };
   }, [key]);
-  async function submit(approve?: boolean) {
+  async function submit(approve?: boolean, outage = false) {
     wait(true);
     fail("");
     try {
       if (approve === undefined) {
-        const id = await api("demo", {});
+        const id = await api(
+          outage ? "demo?scenario=trace-outage" : "demo",
+          {},
+        );
         select(id);
         set(undefined);
-        tabTo("Incidents");
+        identify("");
+        tabTo(outage ? "Run inspector" : "Incidents");
       } else if (data) {
         await api(
           "incidents/" + data.id + "/decision",
@@ -525,13 +531,13 @@ export default function Page() {
             <Waves />
             Deucalion
           </strong>
-          {["Incidents", "Replay lab"].map((t, i) => (
+          {["Incidents", "Run inspector", "Replay lab"].map((t, i) => (
             <button
               className={tab === t ? "active" : ""}
               key={t}
               onClick={() => tabTo(t)}
             >
-              {i ? <History /> : <Layers />}
+              {i === 1 ? <Activity /> : i ? <History /> : <Layers />}
               {t}
             </button>
           ))}
@@ -557,7 +563,7 @@ export default function Page() {
             value={data?.id || ""}
             onChange={(e) => {
               select(+e.target.value);
-              tabTo("Incidents");
+              if (tab !== "Run inspector") tabTo("Incidents");
               identify("");
               fail("");
             }}
@@ -581,6 +587,16 @@ export default function Page() {
         {error && <p role="alert">{error}</p>}
         {tab === "Replay lab" ? (
           <Replay />
+        ) : tab === "Run inspector" && data ? (
+          <RunInspector
+            key={data.id}
+            events={data.events}
+            state={data.state}
+            opened={data.opened}
+            reason={r?.critic}
+            busy={busy}
+            onSimulate={() => submit(undefined, true)}
+          />
         ) : !data ? (
           <section>
             <h1>Checkout sandbox</h1>
