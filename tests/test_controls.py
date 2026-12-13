@@ -174,3 +174,24 @@ def test_slack_decision(incident, monkeypatch, mode):
         execute(key)
         == {"approve": "Verifying", "reject": "Rejected", "revoked": "Blocked"}[mode]
     )
+
+
+def test_missing_connected_trace_blocks_proposal(incident, monkeypatch):
+    key, _ = incident
+    monkeypatch.setenv("DEUCALION_CONNECTED", "1")
+    monkeypatch.delenv("DEUCALION_MODEL", raising=False)
+    missing = dict(id="trace", status="unavailable", detail="Jaeger unavailable")
+    monkeypatch.setattr("operations.collect", lambda row, samples: [missing])
+    with connect() as db:
+        db.execute(
+            "UPDATE incident SET state='Investigating',report=NULL,proposal=NULL WHERE id=%s",
+            (key,),
+        )
+    assert investigate(key) == "Inconclusive"
+    with connect() as db:
+        row = db.execute(
+            "SELECT report,proposal FROM incident WHERE id=%s", (key,)
+        ).fetchone()
+    assert row["proposal"] is None
+    assert row["report"]["context"] == [missing]
+    assert [e["id"] for e in row["report"]["evidence"]] == ["metric"]
