@@ -112,7 +112,20 @@ def test_access_boundaries(tmp_path, monkeypatch):
         )
 
     assert search("northalerts").status_code == 403
-    assert search("northadmin").json()[0]["text"] == "Restricted kestrel"
+    hit = search("northadmin").json()[0]
+    assert hit["text"] == "Restricted kestrel"
+
+    def verify(token, quote):
+        return client.post(
+            "/api/knowledge/verify",
+            headers=auth(token),
+            json={"text": quote, "citation": hit["citation"]},
+        ).json()["matches"]
+
+    assert verify("northadmin", hit["text"])
+    assert not verify("northadmin", "Altered kestrel")
+    assert not verify("northviewer", hit["text"])
+    assert not verify("southadmin", hit["text"])
     assert search("northviewer").json() == search("southowner").json() == []
     for url in ("session", "incidents", "costs", "replay"):
         assert client.get("/api/" + url).status_code == 401

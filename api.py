@@ -263,3 +263,21 @@ def search(body: Search, user: User):
         body.query, (doc for doc in docs if body.kind == "all" or doc.kind == body.kind)
     )
     return [doc.export() for doc in matches]
+
+
+class Citation(BaseModel):
+    citation: str = Field(pattern="^[0-9a-f]{64}$")
+    text: str = Field(min_length=1, max_length=8192)
+
+
+@app.post("/api/knowledge/verify")
+def verify_passage(body: Citation, user: User):
+    with scoped(user.workspace) as db:
+        sources = corpus(
+            db, user.workspace, time.time(), user != LOCAL and user.reviews
+        )
+        return {
+            "matches": any(
+                p.citation == body.citation and p.text == body.text for p in sources
+            )
+        }

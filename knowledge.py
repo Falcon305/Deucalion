@@ -119,8 +119,11 @@ def documents(workspace, cutoff, reviewer=False):
                 yield from markdown(folder / "reviewers", "reviewers", cutoff)
     for filename, function in (("sandbox.py", "checkout"), ("operations.py", "health")):
         path = ROOT / filename
-        if path.stat().st_mtime <= cutoff:
-            yield snippet(filename, function, path.read_text())
+        try:
+            if not path.is_symlink() and path.stat().st_mtime <= cutoff:
+                yield snippet(filename, function, path.read_text())
+        except (OSError, UnicodeError, SyntaxError, StopIteration):
+            continue
 
 
 def tokens(text):

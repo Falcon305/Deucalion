@@ -16,6 +16,22 @@ const kinds = {
 };
 
 function Source({ item }: { item: Passage }) {
+  const { api } = useAccess();
+  const [verification, status] = useState("");
+  async function verify() {
+    status("Checking…");
+    try {
+      const { matches } = await api("knowledge/verify", {
+        citation: item.citation,
+        text: item.text,
+      });
+      status(
+        matches ? "Exact passage confirmed" : "Source changed or unavailable",
+      );
+    } catch {
+      status("Could not verify this passage");
+    }
+  }
   const Icon =
     item.kind === "incident"
       ? History
@@ -42,6 +58,12 @@ function Source({ item }: { item: Passage }) {
         <b>{item.location}</b>
         <small>Passage SHA-256</small>
         <code>{item.citation}</code>
+        <div className="row">
+          <button disabled={verification === "Checking…"} onClick={verify}>
+            Verify passage
+          </button>
+          <small role="status">{verification}</small>
+        </div>
       </div>
     </details>
   );

@@ -18,6 +18,8 @@ test("inspect, approve, and replay a checkout incident", async ({ page }) => {
     knowledge.getByText(/An upstream timeout on that span/),
   ).toBeVisible();
   await expect(knowledge.getByText("runbooks/payment.md:3-3")).toBeVisible();
+  await knowledge.getByRole("button", { name: "Verify passage" }).click();
+  await expect(knowledge.getByText("Exact passage confirmed")).toBeVisible();
   await knowledge.getByLabel("Search knowledge").fill("streak window");
   await knowledge.getByLabel("Source type").selectOption("code");
   await knowledge.getByRole("button", { name: "Search", exact: true }).click();
