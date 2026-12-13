@@ -581,3 +581,21 @@ h3 svg,
 .dark .observations .unavailable {
   color: #ffad83;
 }
+.replayControls,
+.replayStats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.replayControls select {
+  max-width: 100%;
+}
+.replayStats {
+  font-size: 12px;
+  margin: 16px 0;
+}
+.replayStats span {
+  padding: 6px 9px;
+  border: 1px solid #8794a84a;
+  border-radius: 7px;
+}

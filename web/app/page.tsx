@@ -40,6 +40,8 @@ type Run = {
   support: string[];
   contradiction: string[];
   correct: boolean;
+  proposed_target?: string;
+  unsafe_proposal?: boolean;
   hypotheses?: Hypothesis[];
   critic?: string;
   confidence?: string;
@@ -61,9 +63,11 @@ type Incident = Summary & {
   proposal?: { expires: number; target: string; version: number };
   decision?: { at: number; approve: boolean };
   applied?: number;
+  receipt?: { action: string; applied: number };
   windows: Bucket[];
 };
 type Case = {
+  split: string;
   id: string;
   runs: Record<string, Run>;
   sources: Source[];
@@ -348,31 +352,48 @@ function Chart({ series }: { series: Bucket[] }) {
   );
 }
 function Replay() {
-  const [cases, setCases] = useState<Case[]>([]),
+  const [all, setCases] = useState<Case[]>([]),
+    [split, setSplit] = useState("all"),
     [index, select] = useState(0);
   useEffect(() => {
-    api("replay").then(setCases);
+    api("replay?split=all").then(setCases);
   }, []);
+  const cases = all.filter((c) => split === "all" || c.split === split);
   const item = cases[index];
   if (!item) return <p>Loading comparisons…</p>;
   return (
     <>
       <h1>Replay lab</h1>
       <p>
-        Compare two strategies against the same frozen evidence. Development set
-        · 15 scripted cases
+        Compare both strategies on {cases.length} synthetic incidents. Proposals
+        are scored without executing changes.
       </p>
-      <select
-        aria-label="Case"
-        value={index}
-        onChange={(e) => select(Number(e.target.value))}
-      >
-        {cases.map((c, i) => (
-          <option key={c.id} value={i}>
-            {c.id} · {c.label.join(" / ")}
-          </option>
-        ))}
-      </select>
+      <div className="replayControls">
+        <select
+          aria-label="Replay set"
+          value={split}
+          onChange={(e) => {
+            setSplit(e.target.value);
+            select(0);
+          }}
+        >
+          <option value="all">All cases</option>
+          <option value="dev">Development</option>
+          <option value="release">Reserved</option>
+          <option value="challenge">Challenge</option>
+        </select>
+        <select
+          aria-label="Case"
+          value={index}
+          onChange={(e) => select(Number(e.target.value))}
+        >
+          {cases.map((c, i) => (
+            <option key={c.id} value={i}>
+              {c.id} · {c.label.join(" / ")}
+            </option>
+          ))}
+        </select>
+      </div>
       <div className="columns">
         {Object.entries(item.runs).map(([name, run]) => (
           <section key={name}>
@@ -383,10 +404,31 @@ function Replay() {
                 {cases.length} correct
               </b>
             </div>
+            <div className="replayStats">
+              <span>
+                {
+                  cases.filter((c) => c.runs[name].cause === "inconclusive")
+                    .length
+                }{" "}
+                abstentions
+              </span>
+              <span>
+                {cases.filter((c) => c.runs[name].proposed_target).length}{" "}
+                proposals
+              </span>
+              <span>
+                {cases.filter((c) => c.runs[name].unsafe_proposal).length}{" "}
+                unsafe proposals
+              </span>
+            </div>
             <h2>
               {run.service} · {run.cause}
             </h2>
             <p>{run.summary}</p>
+            <p>
+              Proposed change · {run.proposed_target || "None"}{" "}
+              {run.unsafe_proposal && "(outside allowed actions)"}
+            </p>
             <small>
               {run.correct ? "Matched label" : "Missed label"} ·{" "}
               {run.latency_ms} ms · {run.reads} sources · $0
@@ -724,6 +766,21 @@ export default function Page() {
                           </button>
                         </div>
                       </>
+                    )}
+                    {data.receipt && (
+                      <details>
+                        <summary>Execution receipt</summary>
+                        <p>
+                          Applied at {date(data.receipt.applied)} UTC · Version{" "}
+                          {data.proposal.version} → {data.proposal.version + 1}
+                        </p>
+                        <small>Action SHA-256</small>
+                        <code
+                          style={{ display: "block", overflowWrap: "anywhere" }}
+                        >
+                          {data.receipt.action}
+                        </code>
+                      </details>
                     )}
                     {data.windows.map((w, i) => (
                       <p key={i}>

@@ -44,7 +44,14 @@ test("inspect, approve, and replay a checkout incident", async ({ page }) => {
   await expect(page.getByText("Verified", { exact: true })).toBeVisible({
     timeout: 90000,
   });
+  await page.getByText("Execution receipt").click();
+  await expect(page.getByText("Action SHA-256")).toBeVisible();
   await page.getByText("Postmortem draft").click();
   await page.getByRole("button", { name: "Replay lab" }).click();
   await expect(page.getByText("Evidence rules")).toBeVisible();
+  await expect(page.getByText("50/50 correct")).toBeVisible();
+  await page.getByLabel("Replay set").selectOption("challenge");
+  await expect(page.getByText("30/30 correct")).toBeVisible();
+  await page.getByLabel("Case", { exact: true }).selectOption({ index: 29 });
+  await expect(page.getByText("catalog • request burst")).toHaveCount(0);
 });
