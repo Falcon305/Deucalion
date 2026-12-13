@@ -27,3 +27,33 @@ jobs:
           npm test
       - if: failure()
         run: tail -100 /tmp/demo.log || true
+  workspaces:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          umask 077
+          export DEUCALION_ACCESS_FILE="$RUNNER_TEMP/members.json"
+          export DEUCALION_DB_FILE="$RUNNER_TEMP/postgres"
+          openssl rand -hex 32 > "$DEUCALION_DB_FILE"
+          uv sync --frozen
+          uv run python access.py north owner owner > "$RUNNER_TEMP/owner"
+          uv run python access.py north viewer viewer > "$RUNNER_TEMP/viewer"
+          uv run python access.py south responder responder > "$RUNNER_TEMP/responder"
+          jq '.writes=["north"]' "$DEUCALION_ACCESS_FILE" > "$RUNNER_TEMP/enabled"
+          mv "$RUNNER_TEMP/enabled" "$DEUCALION_ACCESS_FILE"
+          umask 022
+          ./serve.sh > /tmp/private.log 2>&1 &
+          curl --retry 180 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:3000/ -o /dev/null
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/api/session)" = 401
+          cd web
+          TEST_OWNER_KEY="$(cat "$RUNNER_TEMP/owner")" TEST_VIEWER_KEY="$(cat "$RUNNER_TEMP/viewer")" TEST_RESPONDER_KEY="$(cat "$RUNNER_TEMP/responder")" npx playwright test workspace.spec.ts
+      - if: failure()
+        run: tail -80 /tmp/private.log || true
