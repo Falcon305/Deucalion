@@ -1,4 +1,5 @@
 import asyncio
+import os
 import sys
 
 from mcp import ClientSession, StdioServerParameters
@@ -10,7 +11,15 @@ def test_read_only_adapter():
 
 
 async def check_adapter():
-    params = StdioServerParameters(command=sys.executable, args=["diagnostics.py"])
+    params = StdioServerParameters(
+        command=sys.executable,
+        args=["diagnostics.py"],
+        env={
+            k: os.environ[k]
+            for k in ("DATABASE_URL", "DEUCALION_ACCESS_FILE", "DEUCALION_MCP_KEY")
+            if k in os.environ
+        },
+    )
     async with stdio_client(params) as streams:
         async with ClientSession(*streams) as session:
             await session.initialize()
