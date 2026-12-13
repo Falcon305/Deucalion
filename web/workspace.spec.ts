@@ -30,6 +30,7 @@ test("workspace sign-in, review and isolation", async ({ page }) => {
   await signIn(process.env.TEST_VIEWER_KEY!);
   await expect(history).toHaveValue(id);
   await expect(page.getByText(/Only workspace owners/)).toBeVisible();
+  await expect(page.getByText("Related passages at alert time")).toBeVisible();
   await expect(start).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Approve change" }),

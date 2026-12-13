@@ -1,4 +1,5 @@
 "use client";
+import { Knowledge, type Passage } from "./knowledge";
 import { AccessGate, useAccess } from "./access";
 import { RunInspector, type RunEvent } from "./inspector";
 import { useState, useEffect } from "react";
@@ -26,6 +27,8 @@ type Source = { id: string; title: string; detail: string; at: number };
 type Summary = { id: number; state: string; opened: number };
 type Bucket = { total: number; errors: number; bucket: number };
 type Run = {
+  references?: Passage[];
+  withdrawn?: number;
   summary: string;
   service: string;
   cause: string;
@@ -604,14 +607,17 @@ function Dashboard() {
             onSimulate={() => submit(undefined, true)}
           />
         ) : !data ? (
-          <section>
-            <h1>Checkout sandbox</h1>
-            <p>
-              {user.starts
-                ? "Start a simulation to investigate failed checkout requests and review a payment fault."
-                : "No incidents yet. New investigations will appear here."}
-            </p>
-          </section>
+          <>
+            <section>
+              <h1>Checkout sandbox</h1>
+              <p>
+                {user.starts
+                  ? "Start a simulation to investigate failed checkout requests and review a payment fault."
+                  : "No incidents yet. New investigations will appear here."}
+              </p>
+            </section>
+            <Knowledge />
+          </>
         ) : (
           <>
             <div className="heading">
@@ -647,6 +653,11 @@ function Dashboard() {
               <div>
                 {r && <EvidenceGraph key={data.id} report={r} open={open} />}
                 <Chart series={data.series} />
+                <Knowledge
+                  key={data.id}
+                  references={r?.references}
+                  withdrawn={r?.withdrawn}
+                />
                 {r?.context && <Observations items={r.context} />}
                 <section>
                   <h3>

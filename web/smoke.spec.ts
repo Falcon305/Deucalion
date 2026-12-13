@@ -12,6 +12,17 @@ test("inspect, approve, and replay a checkout incident", async ({ page }) => {
   await expect(page.getByText("Awaiting approval")).toBeVisible({
     timeout: 30000,
   });
+  const knowledge = page.getByRole("region", { name: "Knowledge" });
+  await knowledge.getByText("Payment authorization timeouts").first().click();
+  await expect(
+    knowledge.getByText(/An upstream timeout on that span/),
+  ).toBeVisible();
+  await expect(knowledge.getByText("runbooks/payment.md:3-3")).toBeVisible();
+  await knowledge.getByLabel("Search knowledge").fill("streak window");
+  await knowledge.getByLabel("Source type").selectOption("code");
+  await knowledge.getByRole("button", { name: "Search", exact: true }).click();
+  await knowledge.getByText("health()").click();
+  await expect(knowledge.getByText(/def health/)).toBeVisible();
   if (process.env.DEUCALION_CONNECTED === "1") {
     await expect(page.getByText("Moderate confidence")).toBeVisible();
     await expect(page.getByRole("link", { name: /Jaeger/ })).toBeVisible();
@@ -44,10 +55,19 @@ test("inspect, approve, and replay a checkout incident", async ({ page }) => {
   await expect(page.getByText("Verified", { exact: true })).toBeVisible({
     timeout: 90000,
   });
+  await knowledge.getByLabel("Search knowledge").fill("payment timeout");
+  await knowledge.getByLabel("Source type").selectOption("incident");
+  await knowledge.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(
+    knowledge.getByText(/Verified incident INC-/).first(),
+  ).toBeVisible();
   await page.getByText("Execution receipt").click();
   await expect(page.getByText("Action SHA-256")).toBeVisible();
   await page.getByText("Postmortem draft").click();
   await page.getByRole("button", { name: "Run inspector" }).click();
+  await expect(
+    page.getByRole("button", { name: /Knowledge search matched/ }),
+  ).toBeVisible();
   await expect(
     page.getByRole("button", { name: /Apply change applied/ }),
   ).toHaveCount(1);

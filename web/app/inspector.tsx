@@ -26,6 +26,7 @@ const labels: Record<string, string> = {
   fixtures: "Scripted evidence",
   model: "Model call",
   diagnosis: "Diagnosis",
+  retrieval: "Knowledge search",
   approval: "Human review",
   execute: "Apply change",
   verify: "Recovery check",
