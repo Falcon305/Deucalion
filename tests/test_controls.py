@@ -254,6 +254,7 @@ def test_run_log_tracks_state_changes_without_reviewer(incident):
         "samples",
         "fixtures",
         "diagnosis",
+        "retrieval",
         "approval",
         "execute",
     ]

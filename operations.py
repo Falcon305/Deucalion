@@ -4,6 +4,7 @@ import os
 import time
 from pathlib import Path
 
+import psycopg
 from psycopg.types.json import Jsonb
 from temporalio import activity
 
@@ -11,6 +12,7 @@ from access import authorized
 from critic import proposed_target
 from inference import Inference
 from investigate import diagnose, snapshot
+from knowledge import corpus, related
 from planner import investigate_sources
 from run_log import Timer, attempt, event, observed, record
 from sandbox import connect, scoped
@@ -128,9 +130,23 @@ def investigate(key: int) -> str:
         report = diagnose(evidence)
     if connected:
         report["context"] = context
+    target = proposed_target(report)
+    diagnosis_time = (analysis.at, analysis.elapsed())
+    retrieval = Timer()
+    try:
+        with scoped(row["workspace"]) as reader:
+            references = related(
+                report, corpus(reader, row["workspace"], row["opened"])
+            )
+        result = "matched" if references else "empty"
+    except (OSError, ValueError, psycopg.Error):
+        references = []
+        result = "unavailable"
+    report["citations"] = references
+    retrieval_time = (retrieval.at, retrieval.elapsed())
     proposal = None
     state = "Inconclusive"
-    if target := proposed_target(report):
+    if target:
         created = time.time()
         proposal = dict(
             created=created,
@@ -151,11 +167,12 @@ def investigate(key: int) -> str:
             key,
             "diagnosis",
             state,
-            analysis,
+            diagnosis_time,
             strategy=report["strategy"],
             cause=report["cause"],
             reads=report["reads"],
         )
+        event(db, key, "retrieval", result, retrieval_time, passages=len(references))
         db.execute(
             "UPDATE incident SET state=%s,report=%s,proposal=%s WHERE id=%s",
             (state, Jsonb(report), Jsonb(proposal), key),

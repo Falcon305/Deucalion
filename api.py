@@ -6,12 +6,13 @@ from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from temporalio.client import Client
 from temporalio.exceptions import WorkflowAlreadyStartedError
 
 from access import LOCAL, Member, authorized, directory, identify
 from critic import review as review_evidence
+from knowledge import corpus, rank, resolve
 from operations import decide, digest, reviewer
 from run_log import Timer, event
 from sandbox import initialize, scoped
@@ -171,6 +172,12 @@ def detail(key: int, user: User = LOCAL):
         if row["decision"]:
             row["decision"].pop("reviewer")
         report = row["report"]
+        if report and "citations" in report:
+            ids = report.pop("citations")
+            report["references"] = (
+                resolve(ids, corpus(db, user.workspace, row["opened"])) if ids else []
+            )
+            report["withdrawn"] = len(ids) - len(report["references"])
         if report and "hypotheses" not in report:
             analysis = review_evidence(report.copy())
             for field in ("hypotheses", "confidence", "critic"):
@@ -239,3 +246,20 @@ def costs(user: User = LOCAL):
         FROM run_event JOIN recent ON recent.id=run_event.incident
         WHERE stage='model' GROUP BY 1,2 ORDER BY calls DESC,provider,model""").fetchall()
     return rows
+
+
+class Search(BaseModel):
+    query: str = Field(min_length=1, max_length=160)
+    kind: Literal["all", "incident", "runbook", "code"] = "all"
+
+
+@app.post("/api/knowledge")
+def search(body: Search, user: User):
+    with scoped(user.workspace) as db:
+        docs = list(
+            corpus(db, user.workspace, time.time(), user != LOCAL and user.reviews)
+        )
+    matches = rank(
+        body.query, (doc for doc in docs if body.kind == "all" or doc.kind == body.kind)
+    )
+    return [doc.export() for doc in matches]

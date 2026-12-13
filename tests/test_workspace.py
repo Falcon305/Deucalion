@@ -101,6 +101,19 @@ def test_access_boundaries(tmp_path, monkeypatch):
     def auth(key):
         return {"Authorization": "Bearer " + key}
 
+    monkeypatch.setenv("DEUCALION_RUNBOOKS", str(tmp_path))
+    folder = tmp_path / "north" / "reviewers"
+    folder.mkdir(parents=True)
+    (folder / "note.md").write_text("Restricted kestrel")
+
+    def search(key):
+        return client.post(
+            "/api/knowledge", headers=auth(key), json={"query": "kestrel"}
+        )
+
+    assert search("northalerts").status_code == 403
+    assert search("northadmin").json()[0]["text"] == "Restricted kestrel"
+    assert search("northviewer").json() == search("southowner").json() == []
     for url in ("session", "incidents", "costs", "replay"):
         assert client.get("/api/" + url).status_code == 401
         assert client.get("/api/" + url, headers=auth("northalerts")).status_code == 403

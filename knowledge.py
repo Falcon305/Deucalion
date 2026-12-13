@@ -39,7 +39,7 @@ ALIASES = {
     "errors": "error",
 }
 STOP = set(
-    "and are for from the this that when what how why with can was does not".split()
+    "in of to is it on as or by at an if and are for from the this that when what how why with can was does not".split()
 )
 
 
@@ -183,3 +183,46 @@ def resolve(citations, passages):
     """Reconstruct exact quotes only from the caller's currently authorized sources."""
     index = {doc.citation: doc for doc in passages}
     return [index[key].export() for key in citations if key in index]
+
+
+def corpus(db, workspace, cutoff, reviewer=False):
+    """Use the same scoped transaction for every historical passage."""
+    yield from documents(workspace, cutoff, reviewer)
+    rows = db.execute(
+        """
+        SELECT i.id, i.report->>'summary' AS summary
+        FROM incident i JOIN run_event e ON e.incident=i.id
+        WHERE i.workspace=%s AND i.started AND i.state='Verified'
+          AND i.opened<%s AND e.stage='verify' AND e.status='Verified'
+          AND e.at+coalesce(e.duration_ms,0)/1000 < %s
+        ORDER BY e.at DESC,i.id DESC LIMIT 50
+    """,
+        (workspace, cutoff, cutoff),
+    ).fetchall()
+    for row in rows:
+        if row["summary"]:
+            yield Passage(
+                "incident",
+                f"Verified incident INC-{row['id']:04}",
+                f"incident/{row['id']}/report/summary",
+                row["summary"],
+            )
+
+
+def related(report, passages):
+    """Keep references separate from diagnostic inputs and action selection."""
+    if report["cause"] == "inconclusive":
+        if any(e["id"] == "trace" for e in report["evidence"]):
+            return []
+        query = "missing trace unavailable"
+        passages = (p for p in passages if p.kind == "runbook")
+    else:
+        query = report["summary"]
+    found = rank(query, passages, limit=100)
+    picks = []
+    counts = Counter()
+    for passage in found:
+        if counts[passage.kind] < (2 if passage.kind == "runbook" else 1):
+            picks.append(passage.citation)
+            counts[passage.kind] += 1
+    return picks
