@@ -1,6 +1,6 @@
 # Deucalion handoff · 13 December 2026
 
-**Resume from Phase 4 on `main`.** The default demo uses fixtures. Set `DEUCALION_CONNECTED=1` to collect telemetry and optionally configure GitHub and Slack as described in the [README](README.md#connected-sandbox).
+**Resume from Phase 5 on `main`.** The default demo uses fixtures. Set `DEUCALION_CONNECTED=1` to collect telemetry and optionally configure GitHub and Slack as described in the [README](README.md#connected-sandbox).
 
 ## Resume locally
 
@@ -13,6 +13,12 @@ git status --short --branch
 Open [the dashboard](http://127.0.0.1:3000) and choose **New simulation**. Leave `DEUCALION_MODEL` unset for the deterministic walkthrough. Select **Deployment regression** to inspect counterevidence, then **Upstream timeout** to check the trace and metric. Use the default sandbox token `local-reviewer` to approve. Expect two consecutive 30-second windows, each with at least 50 requests and under 1% errors. In connected mode, expect moderate confidence, a Jaeger link and no seeded deployment.
 
 For shutdown, press Ctrl+C in the launcher terminal and run `docker compose --profile connected stop`. Keep the Temporal container to preserve workflow history. Postgres data lives in a named volume. A pending approval expires after 15 minutes, including time spent offline.
+
+## Phase 5 run inspector
+
+Start a simulation, open **Run inspector**, then choose **Simulate trace outage**. The first investigation attempt fails and the retry ends inconclusive. Inspect each payment trace and the reason on the diagnosis. A normal approved simulation records the review, one applied change and its recovery windows. Older runs have no historical event log.
+
+The `run_event` table stores timings, statuses, retry attempts and selected metadata. `/api/costs` groups model calls from the last 50 started incidents. Backend tests use mocked OpenAI usage followed by a timeout. No paid model calls are required. The crash drill also checks that a real executor retry was recorded.
 
 ## Phase 4 verification
 
@@ -48,7 +54,7 @@ The same five synthetic cases produced 5/5 for evidence rules and 1/5 for the la
 
 ## Next session
 
-1. For Phase 5, build the run inspector from the project brief. Record per-stage durations, retries, connector failures and model costs. Show a failed investigation end to end in the dashboard.
+1. Plan Phase 6 around authenticated access, workspace isolation, reviewer roles and deployment checks. The current service still assumes a trusted local operator. Keep dashboard and API routes private until those controls are in place.
 2. Evaluate retrieval over permission-scoped runbooks and historical cases with verifiable passage citations. Keep reference material separate from commands and approval decisions.
 3. Verify Slack against a dedicated workspace when credentials and an HTTPS route are available. Only expose the signed endpoint. Multi-tenancy and hosted deployment remain future work.
 

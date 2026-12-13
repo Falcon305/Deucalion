@@ -6,6 +6,7 @@
 <p align="center">
   <a href="#run-the-demo">Run the demo</a> ·
   <a href="#five-minute-walkthrough">Walkthrough</a> ·
+  <a href="#run-inspector">Run inspector</a> ·
   <a href="#replay-lab">Replay lab</a> ·
   <a href="#under-the-hood">Architecture</a> ·
   <a href="https://github.com/Falcon305/Deucalion/actions/workflows/checks.yml">CI runs</a>
@@ -47,6 +48,16 @@ Press Ctrl+C to stop the app processes. Run `docker compose stop` to pause the i
 | 4:00 | Open **Replay lab** | Compare R-009 with R-011. In the second case, the trace arrived too late to support a diagnosis. |
 
 > **What counts as recovery?** Two consecutive 30-second windows must each contain at least 50 requests and fewer than 1% errors. A failed window resets the streak. After three minutes without a qualifying pair, the dashboard reports **Recovery unverified**.
+
+## Run inspector
+
+Start a simulation and open **Run inspector**. Select an incident from the history menu and pick a step in the timeline. Each bar places a step on the time axis from alert intake to the most recent recorded event. A short marker represents an instantaneous event or a step too brief to see at that scale. Steps can overlap. For example, diagnosis includes its model calls. Human review measures time from proposal creation to the decision or expiry check.
+
+To investigate a failure, choose **Simulate trace outage**. This starts a separate scripted incident and leaves the current incident unchanged. The worker simulates a missing payment trace and fails its first investigation attempt. Temporal retries the activity. Without trace evidence, the second attempt ends **Inconclusive** and offers no change. Select **issues** and inspect the second payment trace to find the cause. This exercise bypasses live connectors even in connected mode.
+
+The inspector reads the incident's Postgres event history through `GET /api/incidents/{key}`. Review decisions, execution and recovery events commit with their state changes. Activity retries use the Temporal attempt number. Routine polls with no state change are omitted. Connector timings cover each logical lookup, including pagination. Events omit model prompts, response bodies, exception messages and reviewer identities. Earlier incidents retain their original reports without reconstructed events.
+
+**Model costs** groups recorded calls from the latest 50 started incidents by provider and model. Select a model call to see token counts, duration, source selection when available, and estimated USD cost. A run with an unpriced call shows an unknown total. The grouped view shows the known subtotal and the number of unpriced calls. Scripted runs have no model calls. Cost estimates use configured rates and exclude hardware, hosting and any calls interrupted before usage was saved. Read the same summary at `GET /api/costs`.
 
 ## Connected sandbox
 
