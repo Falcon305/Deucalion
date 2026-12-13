@@ -1,6 +1,6 @@
-# Deucalion handoff · 12 December 2026
+# Deucalion handoff · 13 December 2026
 
-**Resume from Phase 2 on `main`.** The last verified application commit is [0069fd4](https://github.com/Falcon305/Deucalion/commit/0069fd4). The local demo and all three Compose services were stopped cleanly. All six project ports were clear and Ollama had no models loaded.
+**Resume from Phase 3 on `main`.** The default demo uses fixtures. Set `DEUCALION_CONNECTED=1` to collect telemetry and optionally configure GitHub and Slack as described in the [README](README.md#connected-sandbox).
 
 ## Resume locally
 
@@ -10,16 +10,18 @@ git status --short --branch
 ./demo.sh
 ```
 
-Open [the dashboard](http://127.0.0.1:3000) and choose **New simulation**. Leave `DEUCALION_MODEL` unset for the deterministic walkthrough. Select **Deployment regression** to inspect counterevidence, then **Upstream timeout** to check the trace and metric. Use the default sandbox token `local-reviewer` to approve. Expect two consecutive 30-second windows, each with at least 50 requests and under 1% errors. The final local browser run verified incident 70.
+Open [the dashboard](http://127.0.0.1:3000) and choose **New simulation**. Leave `DEUCALION_MODEL` unset for the deterministic walkthrough. Select **Deployment regression** to inspect counterevidence, then **Upstream timeout** to check the trace and metric. Use the default sandbox token `local-reviewer` to approve. Expect two consecutive 30-second windows, each with at least 50 requests and under 1% errors. In connected mode, expect moderate confidence, a Jaeger link and no seeded deployment.
 
-For shutdown, press Ctrl+C in the launcher terminal and run `docker compose stop`. Keep the Temporal container to preserve workflow history. Postgres data lives in a named volume. A pending approval expires after 15 minutes, including time spent offline.
+For shutdown, press Ctrl+C in the launcher terminal and run `docker compose --profile connected stop`. Keep the Temporal container to preserve workflow history. Postgres data lives in a named volume. A pending approval expires after 15 minutes, including time spent offline.
 
 ## What works
 
 - Next.js shows the investigation timeline, interactive evidence graph, confidence, proposed change, recovery windows and postmortem draft. It polls FastAPI every 2.5 seconds.
 - FastAPI deduplicates alert deliveries and starts a Temporal workflow. The only write disables a per-incident simulated payment fault. Approval checks and the receipt share a Postgres transaction with the update.
 - The planner selects sources through Ollama or OpenAI. A deterministic critic checks structured claims against known sandbox signals. Model usage and latency are recorded per call. The read-only MCP server exposes captured evidence.
-- [CI passed](https://github.com/Falcon305/Deucalion/actions/runs/49027978776) with 19 backend tests and a Chrome walkthrough. With the scripted demo running, use `uv run python -m pytest -q`, `uv run ruff check .`, and `npm --prefix web test`.
+- Connected incident 101 captured Prometheus, Loki, Jaeger, Postgres and a GitHub commit. GitHub returned no deployment requests. Stopping Jaeger for incident 102 produced an inconclusive report with no proposal.
+- Signed Slack requests were tested locally with synthetic identities. No Slack workspace is connected. The API and worker must share the team and reviewer configuration.
+- Run `uv run python -m pytest -q` with Postgres running and `uv run ruff check .`. In `web`, run `npx tsc --noEmit` and `npm test` with the default demo or `DEUCALION_CONNECTED=1 npm test` with the connected demo. Leave the model disabled for browser checks.
 
 ## Local model baseline
 
@@ -40,8 +42,8 @@ The same five synthetic cases produced 5/5 for evidence rules and 1/5 for the la
 
 ## Next session
 
-1. Start Phase 3 with a read-only GitHub connector. Replace the seeded deployment note with scoped commit and deployment evidence, capture the source URL and SHA, and retain fixture mode for CI. Verify missing permissions, rate limits, redaction, and replay cutoffs.
-2. Connect Prometheus range queries and trace retrieval. The current dashboard reads synthetic Postgres samples. Prometheus scrapes aggregate counters and the sandbox stores trace IDs. Extend the critic and test it on unfamiliar evidence before allowing new proposals.
-3. Add Slack review and scoped database diagnostics after identity and authorization are defined. Keep the existing sandbox write boundary. Real production remediation, multi-tenancy, retrieval over runbooks, and hosted deployment remain future work.
+1. Test the slash command against a dedicated Slack workspace once credentials and an HTTPS route are available. Expose only the signed endpoint.
+2. Evaluate a repository with real deployment history. Capture deployment statuses and pagination before drawing any rollout conclusions.
+3. Collect new replay cases with partial telemetry and unfamiliar failures. Keep the sandbox executor as the only writer. Runbook retrieval, multi-tenancy and hosted deployment remain future work.
 
 Follow [AGENTS.md](AGENTS.md) for graph-first discovery and frequent one-sentence commits. See the [README](README.md) for ports, provider configuration and the walkthrough.

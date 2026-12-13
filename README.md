@@ -48,6 +48,32 @@ Press Ctrl+C to stop the app processes. Run `docker compose stop` to pause the i
 
 > **What counts as recovery?** Two consecutive 30-second windows must each contain at least 50 requests and fewer than 1% errors. A failed window resets the streak. After three minutes without a qualifying pair, the dashboard reports **Recovery unverified**.
 
+## Connected sandbox
+
+Run `DEUCALION_CONNECTED=1 ./demo.sh` to add real telemetry collection to the simulated checkout. Start a new incident after the dashboard loads. Existing reports keep their original evidence. Use `docker compose --profile connected stop` after stopping the launcher.
+
+| Source | What you can inspect |
+| --- | --- |
+| [Jaeger](http://127.0.0.1:16686) | The worker looks up the first failed batch's trace ID and verifies the operation, timestamp, timeout tag and error status. OTLP HTTP listens on port 14318. |
+| [Grafana](http://127.0.0.1:13000/d/checkout) | The provisioned dashboard plots traffic and logs. The report freezes one minute of aggregate Prometheus counters. These counts span incidents and may reset on restart. |
+| Loki on port 13100 | A count of up to 30 matching timeout batches for this incident, with the last observed timestamp. |
+| Postgres | A fixed read-only query counts database sessions and lock waiters at collection time. |
+| GitHub, optional | The latest default-branch commit and most recent matching deployment request from the first 30 records, each limited to the alert opening time. |
+
+Connected mode omits the seeded deployment note. A missing or unrecognized trace leaves the diagnosis inconclusive. A matching payment timeout and failed checkout counts can yield moderate confidence. Other sources provide context only. An empty result and a failed read have distinct labels. The MCP tool also accepts `postgres`, `prometheus`, `loki`, `github-commits` and `github-deployments` for captured reports.
+
+To include GitHub, set `DEUCALION_GITHUB_REPO=owner/repository` and optionally `DEUCALION_ENVIRONMENT` (default `production`). Supply `DEUCALION_GITHUB_TOKEN` through your shell for private repositories. Use a fine-grained token restricted to that repository with read access to Contents and Deployments. The launcher passes this token to the worker. The connector retains the SHA, timestamp and commit URL. A deployment request does not establish successful rollout. GitHub metadata stays outside the model prompt.
+
+## Optional Slack review
+
+Configure a Slack app with the slash command `/deucalion`. Route **only** `POST /api/slack` through an HTTPS gateway to FastAPI, preserving the raw form body and Slack signature headers. Keep all other demo routes local. Set `SLACK_SIGNING_SECRET`, `SLACK_TEAM_ID` and comma-separated user IDs in `SLACK_REVIEWERS` before launch. Replace the default dashboard reviewer token as well. The Slack endpoint is disabled without a signing secret.
+
+1. Use `/deucalion pending` to list up to ten open proposals.
+2. Use `/deucalion review 42` with the incident number and inspect the corresponding dashboard evidence.
+3. Copy the returned approve or reject command with the full proposal digest. Replies are ephemeral. The first valid decision closes review.
+
+The API verifies the signature, a five-minute timestamp window, workspace and reviewer ID. The worker checks the configured allowlist again before applying the sandbox change. Restart the API and worker to pick up changes to the allowlist. Deucalion sends no unsolicited Slack messages.
+
 ## Reading the evidence graph
 
 Choose a hypothesis to highlight its sources. Solid teal lines mark support and dashed coral lines mark contradictions. Select a source to open its captured excerpt. The confidence level describes evidence coverage.
