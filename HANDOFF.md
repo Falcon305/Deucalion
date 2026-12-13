@@ -1,6 +1,6 @@
 # Deucalion handoff · 13 December 2026
 
-**Resume from Phase 6 on `main`.** The default demo uses fixtures. Set `DEUCALION_CONNECTED=1` to collect telemetry and optionally configure GitHub and Slack as described in the [README](README.md#connected-sandbox).
+**Resume from Phase 7 on `main`.** The default demo uses fixtures. Set `DEUCALION_CONNECTED=1` to collect telemetry and optionally configure GitHub and Slack as described in the [README](README.md#connected-sandbox).
 
 ## Resume locally
 
@@ -13,6 +13,12 @@ git status --short --branch
 Open [the dashboard](http://127.0.0.1:3000) and choose **New simulation**. Leave `DEUCALION_MODEL` unset for the deterministic walkthrough. Select **Deployment regression** to inspect counterevidence, then **Upstream timeout** to check the trace and metric. Use the default sandbox token `local-reviewer` to approve. Expect two consecutive 30-second windows, each with at least 50 requests and under 1% errors. In connected mode, expect moderate confidence, a Jaeger link and no seeded deployment.
 
 For shutdown, press Ctrl+C in the launcher terminal and run `docker compose --profile connected stop`. Keep the Temporal container to preserve workflow history. Postgres data lives in a named volume. A pending approval expires after 15 minutes, including time spent offline.
+
+## Phase 7 knowledge retrieval
+
+The private stack is stopped. The existing `playground` workspace, Postgres volume and owner key are preserved. To resume that stack, set the two paths in [Private workspaces](README.md#private-workspaces) and run `./serve.sh`. Keep the existing password and membership file.
+
+Open **Knowledge** on the incident dashboard. New reports include exact passage citations. Older reports can still use live search. The [knowledge guide](README.md#knowledge) describes workspace and reviewer-only Markdown, history cutoffs, code excerpts and the verification endpoint. The local search uses keyword and sparse vector scoring. These passages do not feed the diagnostic model or executor.
 
 ## Phase 6 private workspaces
 
@@ -61,7 +67,7 @@ The same five synthetic cases produced 5/5 for evidence rules and 1/5 for the la
 ## Next session
 
 1. Select a hosting target and identity provider before any public rollout. Plan TLS, rate limits, backups, managed Temporal and database credentials with separate service privileges.
-2. Evaluate retrieval over workspace-scoped runbooks and historical cases with verifiable passage citations. Keep reference material separate from commands and approval decisions.
+2. Measure search relevance on fresh operator queries. Consider retaining immutable runbook revisions for historical citation review while respecting permission changes.
 3. Scope connector credentials and model spending per workspace. Verify Slack with a dedicated workspace and an HTTPS route when available.
 
 Follow [AGENTS.md](AGENTS.md) for graph-first discovery and frequent one-sentence commits. See the [README](README.md) for ports, provider configuration and the walkthrough.

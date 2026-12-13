@@ -7,6 +7,7 @@
   <a href="#run-the-demo">Run the demo</a> ·
   <a href="#private-workspaces">Private workspaces</a> ·
   <a href="#five-minute-walkthrough">Walkthrough</a> ·
+  <a href="#knowledge">Knowledge</a> ·
   <a href="#run-inspector">Run inspector</a> ·
   <a href="#replay-lab">Replay lab</a> ·
   <a href="#under-the-hood">Architecture</a> ·
@@ -89,6 +90,35 @@ A host operator provisions and revokes keys. Admin and owner currently have the 
 | 4:00 | Open **Replay lab** | Compare R-009 with R-011. In the second case, the trace arrived too late to support a diagnosis. |
 
 > **What counts as recovery?** Two consecutive 30-second windows must each contain at least 50 requests and fewer than 1% errors. A failed window resets the streak. After three minutes without a qualifying pair, the dashboard reports **Recovery unverified**.
+
+## Knowledge
+
+Under the incident chart, open **Knowledge** and expand a passage. The source locator shows a file and line range or the summary field of a verified incident. Select **Verify passage** to check the exact text against the currently accessible source. A match confirms the quote and its location. It cannot establish the root cause of a new incident.
+
+Try searching for `absent spans`, `payment authorization` or `streak window`. Filter by source type, then choose **Clear results** to return to the incident's original citations. Manual searches use the current library. Automatic retrieval uses the alert opening time as its cutoff and runs after the diagnosis and proposal target have been selected. The run inspector shows its duration and result count.
+
+| Source | Scope |
+| --- | --- |
+| [Built-in runbooks](runbooks) | Payment timeouts, missing traces, deployment regressions and checkout recovery |
+| Workspace Markdown | Shared files for members of that workspace, plus optional reviewer files for manual search by owners and admins |
+| Prior incidents | Up to 50 most recent verified incident summaries with a recorded successful recovery check before the cutoff, scoped by Postgres row policies |
+| Source code | The local `checkout` and `health` functions in `sandbox.py` and `operations.py` |
+
+For custom material, set `DEUCALION_RUNBOOKS` to an absolute path outside the checkout before starting the launcher. For example, use the following layout for the `playground` workspace.
+
+```text
+$DEUCALION_RUNBOOKS/
+  playground/
+    checkout.md
+    reviewers/
+      approval-notes.md
+```
+
+Use `local/` for the single-operator demo. Its dashboard has no authentication, so keep private material out of that directory. Reviewer files are excluded from automatic references. Use a trusted, operator-managed root. Each directory contributes up to 32 Markdown files of at most 32 KiB each. Separate passages with blank lines and use headings for titles. Paragraphs longer than 1,200 characters and symbolic links are skipped.
+
+The search engine combines BM25 keyword ranking with cosine similarity over sparse term vectors and a small vocabulary of aliases. It runs locally without embeddings from an external service. `POST /api/knowledge` accepts `query` and optional `kind` (`all`, `runbook`, `incident`, or `code`). `POST /api/knowledge/verify` accepts `citation` and `text`. Both endpoints use dashboard authentication.
+
+Reports store citation hashes. When reading a report the API reconstructs passages from accessible documents, checking the source type, title, location and text. Files modified after the cutoff are excluded, so updating or redeploying a file can withdraw an older citation. Reference material is rendered as plain text and kept out of model prompts, replay inputs, approval decisions and execution.
 
 ## Run inspector
 
